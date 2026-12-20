@@ -17,7 +17,16 @@ export function createApp(config) {
   });
 
   app.disable("x-powered-by");
-  app.use(helmet());
+  app.use(
+    helmet(
+      config.forceHttps
+        ? {}
+        : {
+            contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+            strictTransportSecurity: false,
+          },
+    ),
+  );
   app.use(express.json({ limit: "10kb" }));
 
   app.get("/health", (_request, response) => {

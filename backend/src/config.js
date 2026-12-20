@@ -15,6 +15,8 @@ export const config = {
   dataFile: process.env.DATA_FILE ?? path.join(ROOT, "data", "app-data.json"),
   usersFile: process.env.USERS_FILE ?? path.join(ROOT, "var", "users.json"),
   webDir: process.env.WEB_DIR ?? path.join(ROOT, "..", "mobil"),
+  // Yerel gösterim düz HTTP ile açılır; TLS arkasında yayınlarken FORCE_HTTPS=true verilmeli.
+  forceHttps: process.env.FORCE_HTTPS === "true",
   authRateLimit: { windowMs: 60_000, limit: 10 },
   apiRateLimit: { windowMs: 60_000, limit: 240 },
   assistantRateLimit: { windowMs: 60_000, limit: 20 },
