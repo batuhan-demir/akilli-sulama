@@ -77,7 +77,7 @@ ortam değişkenini tanımlayın. Tanımlı değilse panel hazır şablonu kulla
 
 ## Mobil uygulama, API ve yardımcı
 
-**Canlı:** https://akilli-sulama-app.vercel.app (giriş kodu `123456`). Bilgisayarda web paneli, telefonda mobil görünüm açılır.
+**Canlı:** https://noriaa.vercel.app (giriş kodu `123456`). Bilgisayarda web paneli, telefonda mobil görünüm açılır.
 
 | Parça | Klasör | Ne yapar |
 |---|---|---|

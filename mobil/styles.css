@@ -1,24 +1,6 @@
 @font-face {
-  font-family: "Newsreader";
-  src: url("fonts/newsreader-latin-wght-normal.woff2") format("woff2");
-  font-weight: 200 800;
-  font-display: swap;
-  unicode-range:
-    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
-}
-
-@font-face {
-  font-family: "Newsreader";
-  src: url("fonts/newsreader-latin-ext-wght-normal.woff2") format("woff2");
-  font-weight: 200 800;
-  font-display: swap;
-  unicode-range:
-    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C4;
-}
-
-@font-face {
-  font-family: "Inter";
-  src: url("fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-family: "Commissioner";
+  src: url("fonts/commissioner-latin-wght-normal.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
   unicode-range:
@@ -26,8 +8,8 @@
 }
 
 @font-face {
-  font-family: "Inter";
-  src: url("fonts/inter-latin-ext-wght-normal.woff2") format("woff2");
+  font-family: "Commissioner";
+  src: url("fonts/commissioner-latin-ext-wght-normal.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
   unicode-range:
@@ -50,8 +32,8 @@
   --radius-s: 8px;
   --radius-m: 12px;
   --radius-l: 16px;
-  --serif: "Newsreader", Georgia, serif;
-  --sans: "Inter", system-ui, sans-serif;
+  --serif: "Commissioner", system-ui, sans-serif;
+  --sans: "Commissioner", system-ui, sans-serif;
 }
 
 /* Koyu tema ayrıca tasarlandı: serin zemin, sıcak vurgu. */
@@ -109,10 +91,8 @@ h1,
 h2,
 .statement {
   font-family: var(--serif);
-  font-weight: 500;
-  font-feature-settings:
-    "liga" 0,
-    "clig" 0;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: 1.15;
   text-wrap: balance;
 }
@@ -364,7 +344,7 @@ button {
 .demo-line {
   font-family: var(--serif);
   font-size: 22px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* ---------- sorular */
@@ -510,7 +490,7 @@ button {
 .money strong {
   display: block;
   font-family: var(--serif);
-  font-weight: 500;
+  font-weight: 600;
   font-size: 26px;
   font-variant-numeric: tabular-nums;
 }
@@ -522,7 +502,7 @@ button {
 
 .soil-status {
   font-family: var(--serif);
-  font-weight: 500;
+  font-weight: 600;
   font-size: 24px;
 }
 
@@ -596,7 +576,7 @@ button {
 
 .takeaway {
   font-family: var(--serif);
-  font-weight: 500;
+  font-weight: 600;
   font-size: 22px;
   line-height: 1.25;
 }
@@ -1156,7 +1136,7 @@ button {
 
 .shann-says {
   font-family: var(--serif);
-  font-weight: 500;
+  font-weight: 600;
   font-size: 19px;
   line-height: 1.25;
 }
@@ -1193,4 +1173,361 @@ button {
   .shann.breathing {
     animation: none;
   }
+}
+
+/* ---------- bilgisayar görünümü: üst çubuk, rakam şeridi, çizelge ve tablolar */
+.desk {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  position: relative;
+}
+
+.desk-bar {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 32px;
+  padding: 10px 40px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.desk-bar .brand {
+  font-size: 18px;
+}
+
+.desk-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.desk-link {
+  border: 0;
+  background: transparent;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.desk-link[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.desk-link:focus-visible,
+.dbar:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.desk-user {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.desk-user strong {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.desk-main {
+  overflow-y: auto;
+  padding: 32px 40px 72px;
+}
+
+.desk-main > * {
+  max-width: 1240px;
+  margin-inline: auto;
+}
+
+.desk-head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.desk-date {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.desk-date h1 {
+  font-size: 20px;
+  min-width: 200px;
+  text-align: center;
+}
+
+.desk-head > h1,
+.desk-statement {
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.desk-statement em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 36px;
+}
+
+.figures.compact {
+  grid-template-columns: repeat(3, 1fr);
+  border-top-color: var(--line);
+  margin-bottom: 0;
+}
+
+.figure {
+  padding: 14px 20px 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.figure + .figure {
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+
+.figure span {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.figure strong {
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.figure.strong strong {
+  color: var(--accent);
+}
+
+.desk-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+
+.desk-col {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  min-width: 0;
+}
+
+.desk-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.desk-block.links {
+  flex-direction: row;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.desk-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.desk-title small {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.desk-status {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.desk .message {
+  font-size: 15px;
+}
+
+.dchart {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  column-gap: 10px;
+  row-gap: 6px;
+  align-items: center;
+}
+
+.dchart-y {
+  height: 220px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.dchart-bars {
+  height: 220px;
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 3px;
+  align-items: end;
+  border-bottom: 1px solid var(--ink);
+  background: linear-gradient(to bottom, var(--line) 1px, transparent 1px) 0 0 / 100% 50%;
+}
+
+.dbar {
+  border: 0;
+  padding: 0;
+  height: var(--h);
+  min-height: 3px;
+  background: var(--bar-rest);
+  border-radius: 3px 3px 0 0;
+}
+
+.dbar.on {
+  background: var(--accent);
+}
+
+.dchart-label {
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-align: right;
+}
+
+.dchart-row {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  gap: 3px;
+}
+
+.dchart-row i {
+  height: 10px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+.dchart-row i.on {
+  background: var(--accent);
+}
+
+.dchart-row i.now {
+  background: var(--ink-soft);
+}
+
+.dchart-row.marks span {
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.dtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.dtable th,
+.dtable td {
+  text-align: left;
+  padding: 10px 16px 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  vertical-align: baseline;
+}
+
+.dtable thead th {
+  font-size: 13px;
+  color: var(--ink-soft);
+  font-weight: 500;
+  border-bottom-color: var(--ink);
+}
+
+.dtable tbody th[scope="row"] {
+  font-weight: 500;
+}
+
+.dtable .num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dtable tbody tr[data-action] {
+  cursor: pointer;
+}
+
+.dtable tbody tr[data-action]:hover {
+  background: var(--surface);
+}
+
+.dtable tr.current th[scope="row"] {
+  font-weight: 700;
+}
+
+.dtable tr.group th {
+  padding-top: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.dtable th small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.dtable.season td.num,
+.dtable.season thead th:nth-child(2),
+.dtable.season thead th:nth-child(3) {
+  text-align: right;
+}
+
+.barcell {
+  width: 30%;
+  padding-right: 0;
+}
+
+.barcell i {
+  display: block;
+  height: 10px;
+  width: var(--w);
+  background: var(--bar-rest);
+  border-radius: 0 3px 3px 0;
+}
+
+.dtable tr.best .barcell i {
+  background: var(--accent);
 }

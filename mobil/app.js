@@ -267,17 +267,19 @@
       <ul class="sr-only">${rows}</ul></div>`;
   }
 
+  function assistantButton() {
+    return state.apiOnline && state.user.token
+      ? `<button class="fab" data-action="openAssistant" aria-label="Shann'a sor"><img class="fab-face" src="maskot/shann-merhaba.webp" alt="" /></button>`
+      : "";
+  }
+
   function tabs() {
     const items = [
       ["plan", "calendar-check", "Plan"],
       ["season", "chart-bar", "Sezon"],
     ];
-    const helper =
-      state.apiOnline && state.user.token
-        ? `<button class="fab" data-action="openAssistant" aria-label="Shann'a sor"><img class="fab-face" src="maskot/shann-merhaba.webp" alt="" /></button>`
-        : "";
 
-    return `${helper}<nav class="tabs" aria-label="Ana gezinme"><p class="brand nav-brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>${items
+    return `${assistantButton()}<nav class="tabs" aria-label="Ana gezinme"><p class="brand nav-brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>${items
       .map(
         ([screen, iconName, label]) =>
           `<button class="tab" data-action="go" data-screen="${screen}" ${state.screen === screen ? 'aria-current="page"' : ""}>${icon(iconName)}${label}</button>`,
@@ -685,6 +687,275 @@
       ${tabs()}`;
   }
 
+  // ---------------------------------------------------------------- bilgisayar görünümü
+  const wideScreen = window.matchMedia("(min-width: 960px)");
+
+  function isDesk() {
+    return wideScreen.matches && document.documentElement.dataset.frame !== "phone";
+  }
+
+  function deskShell(content) {
+    const links = [
+      ["plan", "Günlük plan"],
+      ["season", "Sezon hesabı"],
+    ]
+      .map(
+        ([screen, label]) =>
+          `<button class="desk-link" data-action="go" data-screen="${screen}" ${state.screen === screen ? 'aria-current="page"' : ""}>${label}</button>`,
+      )
+      .join("");
+
+    return `
+      <div class="desk">
+        <header class="desk-bar">
+          <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>
+          <nav class="desk-nav" aria-label="Ana gezinme">${links}</nav>
+          <div class="desk-user">
+            <span><strong>${escapeHtml(state.user.name || "Misafir")}</strong>${TARIFF_NAMES[state.farm.tariffType]}, ${state.farm.pumpKw} kW</span>
+            <button class="icon-button" data-action="sheet" data-sheet="settings" aria-label="Ayarlar">${icon("sliders-horizontal")}</button>
+          </div>
+        </header>
+        <main class="desk-main">${content}</main>
+        ${assistantButton()}
+      </div>`;
+  }
+
+  function figure(label, value, strong) {
+    return `<div class="figure${strong ? " strong" : ""}"><span>${label}</span><strong>${value}</strong></div>`;
+  }
+
+  function deskChart(plan) {
+    const { farm } = state;
+    const order = Array.from({ length: 24 }, (_, index) => (AXIS_START + index) % 24);
+    const rates = logic.hourlyRates(farm.tariffType, data.tariff, plan.prices);
+    const highest = Math.max(...rates) || 1;
+    const planned = new Set(plan.hours);
+    const current = new Set(plan.nowHours);
+    const unit = farm.tariffType === "ptf" ? "TL/MWh" : "TL/kWh";
+    const scale = (share) =>
+      farm.tariffType === "ptf" ? whole(highest * share * 1000) : decimal(highest * share);
+    const bars = order
+      .map((hour) => {
+        const label = `${hourLabel(hour, farm.tariffType, plan.prices)}${planned.has(hour) ? ", pompa çalışıyor" : ""}`;
+
+        return `<button class="dbar${planned.has(hour) ? " on" : ""}" style="--h:${Math.round((rates[hour] / highest) * 100)}%"
+          data-action="readout" data-label="${label}" aria-label="${label}"></button>`;
+      })
+      .join("");
+    const cells = (selected, className) =>
+      order.map((hour) => `<i class="${selected.has(hour) ? className : ""}"></i>`).join("");
+    const hourMarks = order
+      .map((hour, index) => `<span>${index % 2 === 0 ? String(hour).padStart(2, "0") : ""}</span>`)
+      .join("");
+
+    return `
+      <section class="desk-block">
+        <h2 class="desk-title">Saatlik fiyat ve pompa saatleri <small>${unit}</small></h2>
+        <div class="dchart" role="group" aria-label="Saatlik elektrik fiyatı ve pompa saatleri">
+          <div class="dchart-y" aria-hidden="true"><span>${scale(1)}</span><span>${scale(0.5)}</span><span>0</span></div>
+          <div class="dchart-bars">${bars}</div>
+          <span class="dchart-label">Saat</span><div class="dchart-row marks" aria-hidden="true">${hourMarks}</div>
+          <span class="dchart-label">Plan</span><div class="dchart-row" aria-hidden="true">${cells(planned, "on")}</div>
+          <span class="dchart-label">Şimdi</span><div class="dchart-row" aria-hidden="true">${cells(current, "now")}</div>
+        </div>
+        <p class="hours-readout" id="readout">Koyu sütunlar ve "Plan" satırı pompanın çalışacağı saatler; "Şimdi" satırı bugünkü alışkanlığınız. Sütuna tıklayın.</p>
+      </section>`;
+  }
+
+  function deskWeek() {
+    const { farm } = state;
+    const rows = data.soil
+      .slice(state.dayIndex, state.dayIndex + 6)
+      .map((day, offset) => {
+        const prices = data.prices[day.date];
+        const actual = logic.planHours(farm.tariffType, farm.pumpHours, prices);
+        let source = "EPDK tarifesi";
+        let hours = actual;
+        let hit = "kesin";
+
+        if (farm.tariffType === "ptf") {
+          source = offset === 0 ? "EPİAŞ, açıklanan PTF" : "Model tahmini";
+
+          if (offset > 0 && data.forecastRanking[day.date]) {
+            hours = data.forecastRanking[day.date].slice(0, farm.pumpHours);
+            hit = `${logic.overlapCount(hours, actual)}/${farm.pumpHours}`;
+          }
+        }
+
+        let field = "Su yeterli";
+
+        if (day.irrigate) {
+          field = "Sulama günü";
+        } else if (day.daysToNext !== null) {
+          field = `${day.daysToNext} gün sonra`;
+        }
+
+        return `<tr class="${offset === 0 ? "current" : ""}" data-action="gotoDay" data-index="${state.dayIndex + offset}">
+          <th scope="row">${logic.formatDayShort(day.date)}</th><td>${source}</td><td class="num">${logic.rangesText(hours)}</td>
+          <td class="num">${hit}</td><td>${field}</td></tr>`;
+      })
+      .join("");
+
+    return `
+      <section class="desk-block">
+        <h2 class="desk-title">Önümüzdeki günler</h2>
+        <table class="dtable">
+          <thead><tr><th>Gün</th><th>Fiyat kaynağı</th><th>Pompa saatleri</th><th>İsabet</th><th>Tarla</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <p class="note">${
+          farm.tariffType === "ptf"
+            ? `Yarından sonrası için PTF açıklanmadığından saatleri LightGBM modeli tahmin eder. İsabet, geçmiş veride tutan saat sayısıdır; sezon ortalaması ${farm.pumpHours} saatte ${logic.meanForecastOverlap(data.forecastRanking, data.prices, farm.pumpHours).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}.`
+            : "EPDK tarifesinde saat dilimleri her gün aynıdır. Satıra tıklayınca o gün açılır."
+        }</p>
+      </section>`;
+  }
+
+  function deskPlan() {
+    const plan = dailyPlan();
+    const day = currentDay();
+    const { farm } = state;
+    const single = farm.tariffType === "single";
+    const statement = single
+      ? "Tek zamanlı tarifede saat fark etmiyor."
+      : `Pompa <em>${nowrapRanges(plan.hours)}</em> arasında çalışsın.`;
+    const figures = single
+      ? [
+          figure("Günlük elektrik", logic.formatLira(plan.planCost)),
+          figure("EPDK üç zamanlıda aynı su", logic.formatLira(plan.threeRateCost), true),
+          figure("Günlük fark", logic.formatLira(plan.planCost - plan.threeRateCost)),
+          figure("Günlük tüketim", `${whole(farm.pumpKw * farm.pumpHours)} kWh`),
+        ]
+      : [
+          figure("Bu planla günlük elektrik", logic.formatLira(plan.planCost), true),
+          figure(`Şimdiki (${HABIT_NAMES[farm.habit]}) saatlerinizle`, logic.formatLira(plan.nowCost)),
+          figure("Günlük fark", plan.saving >= 1 ? logic.formatLira(plan.saving) : "Fark yok"),
+          figure("Günlük tüketim", `${whole(farm.pumpKw * farm.pumpHours)} kWh`),
+        ];
+    const remaining = Math.max(0, Math.min(100, Math.round((1 - day.deficitMm / day.thresholdMm) * 100)));
+    let fieldDetail = "Bu sezon için başka sulama görünmüyor.";
+
+    if (day.irrigate) {
+      fieldDetail = `Toprağa ${Math.round(day.irrigationMm)} mm su gerekiyor.`;
+    } else if (day.daysToNext !== null) {
+      fieldDetail = `Sıradaki sulama ${day.daysToNext} gün sonra. Sulama eşiğine kalan pay %${remaining}.`;
+    }
+
+    const message = logic.farmerMessage({
+      isoDate: day.date,
+      hours: plan.hours,
+      savingTl: single ? 0 : plan.saving,
+      irrigate: day.irrigate,
+    });
+
+    return deskShell(`
+      <div class="desk-head">
+        <div class="desk-date">
+          <button class="icon-button" data-action="day" data-step="-1" aria-label="Önceki gün" ${state.dayIndex === 0 ? "disabled" : ""}>${icon("caret-left")}</button>
+          <h1>${logic.formatDay(day.date)}</h1>
+          <button class="icon-button" data-action="day" data-step="1" aria-label="Sonraki gün" ${state.dayIndex === data.soil.length - 1 ? "disabled" : ""}>${icon("caret-right")}</button>
+          <span class="note">gösterim günü, ${data.season} sezonu</span>
+        </div>
+        <p class="desk-statement">${statement}</p>
+      </div>
+      <div class="figures">${figures.join("")}</div>
+      <div class="desk-grid">
+        <div class="desk-col">
+          ${deskChart(plan)}
+          ${deskWeek()}
+        </div>
+        <aside class="desk-col">
+          <section class="desk-block">
+            <h2 class="desk-title">Tarla <small>örnek parsel</small></h2>
+            <p class="desk-status">${day.irrigate ? "Bugün sulama günü" : "Toprakta su yeterli"}</p>
+            <p>${fieldDetail}${day.rainMm >= 1 ? ` Bugünkü ${Math.round(day.rainMm)} mm yağış hesaba katıldı.` : ""}</p>
+            <p class="note">Konya, şeker pancarı; FAO-56 toprak su dengesi modelinin tahmini.</p>
+          </section>
+          <section class="desk-block">
+            <h2 class="desk-title">Çiftçiye gidecek mesaj</h2>
+            <p class="message" id="message">${message}</p>
+            <button class="button quiet small" data-action="copy">${icon("copy")} Mesajı kopyala</button>
+          </section>
+        </aside>
+      </div>`);
+  }
+
+  function deskSeason() {
+    const { farm } = state;
+    const { options, currentKey } = logic.seasonOptions(farm, data.tariff, data.seasonDays, data.prices);
+    const single = options.find((option) => option.key === "single");
+    const highest = Math.max(...options.map((option) => option.cost));
+    const best = options.reduce((a, b) => (b.cost < a.cost ? b : a));
+    const nightFirst = options.find((option) => option.key === "nightFirst");
+    const pond = options.find((option) => option.key === "pond");
+    const previous = data.previousSeason;
+    const backtest = data.forecastBacktest;
+    const groupTitle = { epdk: "EPDK düzenlenmiş tarife", ptf: "PTF'ye endeksli sözleşme" };
+    let lastGroup = "";
+    const rows = options
+      .map((option) => {
+        const header =
+          option.group !== lastGroup
+            ? `<tr class="group"><th colspan="4" scope="colgroup">${groupTitle[option.group]}</th></tr>`
+            : "";
+        const flags = [
+          option.key === currentKey ? "şimdi buradasınız" : "",
+          option.key === best.key ? "en ucuz" : "",
+        ]
+          .filter(Boolean)
+          .join(", ");
+        const difference = option.cost - single.cost;
+
+        lastGroup = option.group;
+
+        return `${header}<tr class="${option.key === best.key ? "best" : ""}${option.key === currentKey ? " current" : ""}">
+          <th scope="row">${option.label.replace(/^(EPDK|PTF sözleşmesi)( ve)?,? ?/, "").replace(/^./, (c) => c.toLocaleUpperCase("tr-TR")) || option.label}${flags ? `<small>${flags}</small>` : ""}</th>
+          <td class="num">${logic.formatLira(option.cost)}</td>
+          <td class="num">${Math.abs(difference) < 1 ? "–" : `${difference > 0 ? "+" : "-"}${logic.formatLira(Math.abs(difference))}`}</td>
+          <td class="barcell"><i style="--w:${Math.round((option.cost / highest) * 100)}%"></i></td></tr>`;
+      })
+      .join("");
+
+    return deskShell(`
+      <div class="desk-head">
+        <h1>Aynı su, sezonda kaça mal olur?</h1>
+        <p class="note">${farm.pumpKw} kW pompa, günde ${farm.pumpHours} saat, ${data.seasonDays} gün. ${data.season} sezonu, yalnız enerji bedeli, vergiler hariç.</p>
+      </div>
+      <div class="desk-grid">
+        <div class="desk-col">
+          <section class="desk-block">
+            <table class="dtable season">
+              <thead><tr><th>Seçenek</th><th>Sezon maliyeti</th><th>Tek zamanlıya göre</th><th></th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </section>
+          <section class="desk-block">
+            <h2 class="desk-title">Sezon öncesi tahmin modeli <small>LightGBM, ${data.season} sınaması</small></h2>
+            <div class="figures compact">
+              ${figure("Model, bir yıl önceden", percent(backtest.model), true)}
+              ${figure("Fiyat bilinerek", percent(backtest.knownPrice))}
+              ${figure("Geçen yılın profili", percent(backtest.lastYearRule))}
+            </div>
+            <p class="note">PTF sözleşmesinde gece pompalamaya göre sezon tasarrufu. Model yalnız önceki yılların verisiyle eğitildi; basit kuralı az farkla geçiyor.</p>
+          </section>
+        </div>
+        <aside class="desk-col">
+          <section class="desk-block">
+            <div class="shann-row"><img class="shann" src="maskot/shann-isaret.webp" alt="" /><p class="takeaway">${seasonTakeaway(options, currentKey)}</p></div>
+            ${pond ? `<p>Havuzla aynı su 8 gece saatine sığar: sezonda ${logic.formatLira(nightFirst.cost - pond.cost)} daha. Bunun için yaklaşık ${logic.pondPumpKw(farm.pumpKw, farm.pumpHours)} kW pompa gerekir.</p>` : ""}
+          </section>
+          <section class="desk-block">
+            <h2 class="desk-title">PTF sözleşmesi her yıl kazandırmıyor</h2>
+            <p>${previous.year} sezonunda en ucuz saatlerle PTF ${logic.formatLira(previous.marketSmartTl)}, EPDK gece tarifesi ${logic.formatLira(previous.regulatedNightTl)} tuttu (75 kW, 10 saat). Tedarikçi payı bu hesapta yok.</p>
+          </section>
+          <section class="desk-block links">
+            <button class="desk-link" data-action="sheet" data-sheet="coop">Kooperatif sırası</button>
+            <button class="desk-link" data-action="sheet" data-sheet="method">Nasıl hesapladık</button>
+          </section>
+        </aside>
+      </div>`);
+  }
+
   // ---------------------------------------------------------------- sayfalar
   function assistantBody() {
     const { chat } = state;
@@ -788,7 +1059,8 @@
   };
 
   function render() {
-    const screen = SCREENS[state.screen] || welcomeScreen;
+    const desk = isDesk() ? { plan: deskPlan, season: deskSeason }[state.screen] : null;
+    const screen = desk || SCREENS[state.screen] || welcomeScreen;
 
     applyTheme();
     root.innerHTML = screen() + sheet() + toast();
@@ -978,6 +1250,10 @@
       );
       state.chat.loaded = false;
     },
+    gotoDay(target) {
+      state.dayIndex = Number(target.dataset.index);
+      state.chat.loaded = false;
+    },
     sheet(target) {
       state.sheet = target.dataset.sheet;
     },
@@ -1079,6 +1355,7 @@
     }
   });
 
+  wideScreen.addEventListener("change", render);
   loadState();
   render();
 
