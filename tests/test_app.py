@@ -36,7 +36,8 @@ def test_headline_cards_show_the_verified_numbers(app):
 
     assert cards["Bugünkü tasarruf"] == "874 TL"
     assert cards["Üç zamanlı tarife, önce gece"] == "152.298 TL"
-    assert cards["Havuzla tamamı gece"] == "113.425 TL"
+    assert cards["Saatlik sözleşme, en ucuz saatler"] == "144.099 TL"
+    assert cards["Saatlik sözleşme + havuz (6 saat)"] == "121.537 TL"
     assert cards["2026 sezon tasarrufu"] == "104.473 TL"
 
 

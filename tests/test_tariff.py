@@ -24,10 +24,10 @@ def test_season_comparison_for_the_default_pump():
     table = tariff.season_comparison(SEASON_KWH, 10, NIGHT_HABIT, "gece alışkanlığı", 144_099, 121_537, 6)
     energy = table["enerji_tl"]
 
-    assert list(table.index) == [tariff.KEY_SINGLE, tariff.KEY_NIGHT_FIRST, tariff.KEY_POND, tariff.KEY_MARKET, tariff.KEY_MARKET_POND]
+    assert list(table.index) == [tariff.KEY_SINGLE, tariff.KEY_NIGHT_FIRST, tariff.KEY_MARKET, tariff.KEY_MARKET_POND]
     assert energy[tariff.KEY_SINGLE] == pytest.approx(295_814, abs=1)
     assert energy[tariff.KEY_NIGHT_FIRST] == pytest.approx(152_298, abs=1)
-    assert energy[tariff.KEY_POND] == pytest.approx(113_425, abs=1)
+    assert energy[tariff.KEY_MARKET_POND] == pytest.approx(121_537, abs=1)
     assert (table["toplam_tl"] - table["enerji_tl"]).round(0).nunique() == 1
 
 
@@ -43,7 +43,7 @@ def test_short_pumping_fits_in_the_night_band_without_a_pond(pump_hours):
     habit = NIGHT_HABIT[:pump_hours]
     table = tariff.season_comparison(75 * pump_hours * 169, pump_hours, habit, "gece alışkanlığı", 50_000, None, None)
 
-    assert tariff.KEY_POND not in table.index
+    assert list(table.index) == [tariff.KEY_SINGLE, tariff.KEY_NIGHT_FIRST, tariff.KEY_MARKET]
     assert table.loc[tariff.KEY_NIGHT_FIRST, "enerji_tl"] == pytest.approx(75 * pump_hours * 169 * tariff.BAND_RATES["Gece"])
 
 

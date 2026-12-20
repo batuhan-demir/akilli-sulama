@@ -231,8 +231,7 @@ with tab_plan:
             taban_tl = sum(birim[UC_ZAMAN[h]] for h in taban_saat) * kw
             if abs(taban_tl - akilli_tl) < 1:
                 ek_bilgi = ("Bu alışkanlık üç zamanlı tarifede zaten en ucuz dilimleri kullanıyor. Daha fazlası için "
-                            "havuzla tüm pompalamayı geceye sığdırmak ya da saatlik fiyatlı sözleşme gerekir "
-                            "(Sezon analizi sekmesi).")
+                            "saatlik fiyatlı sözleşme gerekir (Sezon analizi sekmesi).")
             else:
                 ek_bilgi = (f"Puantta (17–22) çalışma {int(dilim_taban.get('Puant', 0))} saatten "
                             f"{int(dilim_akilli.get('Puant', 0))} saate iniyor.")
@@ -362,14 +361,15 @@ with tab_sezon:
         kars["fark"] = 100 * (1 - kars[sutun] / tek)
         gece_duz, piyasa = kars.loc[tariff.KEY_NIGHT_FIRST], kars.loc[tariff.KEY_MARKET]
         m1, m2, m3 = st.columns(3)
-        m1.metric("Üç zamanlı tarife, " + ("önce gece" if tariff.KEY_POND in kars.index else "tamamı gece"), tl(gece_duz[sutun]),
+        m1.metric("Üç zamanlı tarife, " + ("önce gece" if saat > tariff.BAND_HOURS["Gece"] else "tamamı gece"), tl(gece_duz[sutun]),
                   f"-%{gece_duz['fark']:.0f} tek zamanlıya göre", delta_color="inverse")
-        if tariff.KEY_POND in kars.index:
-            havuz_duz = kars.loc[tariff.KEY_POND]
-            m2.metric("Havuzla tamamı gece", tl(havuz_duz[sutun]), f"-%{havuz_duz['fark']:.0f} tek zamanlıya göre", delta_color="inverse")
+        m2.metric("Saatlik sözleşme, en ucuz saatler", tl(piyasa[sutun]), f"-%{piyasa['fark']:.0f} tek zamanlıya göre", delta_color="inverse")
+        if tariff.KEY_MARKET_POND in kars.index:
+            havuz_piyasa = kars.loc[tariff.KEY_MARKET_POND]
+            m3.metric(f"Saatlik sözleşme + havuz ({havuz_saat} saat)", tl(havuz_piyasa[sutun]),
+                      f"-%{havuz_piyasa['fark']:.0f} tek zamanlıya göre", delta_color="inverse")
         else:
-            m2.metric("Havuz gerekmiyor", f"{saat} saat", "pompalama gece dilimine sığıyor", delta_color="off", delta_arrow="off")
-        m3.metric("Saatlik sözleşme, en ucuz saatler", tl(piyasa[sutun]), f"-%{piyasa['fark']:.0f} tek zamanlıya göre", delta_color="inverse")
+            m3.metric("Havuz gerekmiyor", f"{saat} saat", "pompalama en ucuz 6 saate sığıyor", delta_color="off", delta_arrow="off")
         fk = go.Figure(go.Bar(
             y=kars["senaryo"], x=kars[sutun], orientation="h",
             marker_color=[MAVI if g == tariff.GROUP_REGULATED else YESIL for g in kars["grup"]],
@@ -389,7 +389,7 @@ with tab_sezon:
                    "Bugün için sağlam kazanç düzenlenmiş tarifenin içindedir: üç zamanlı tarife ve gece pompalama.")
         st.markdown('<p class="uyari">Mavi: bugün her çiftçinin seçebildiği düzenlenmiş tarife. Yeşil: saatlik piyasa fiyatına '
                     'endeksli sözleşme; tedarikçi payı ve diğer sözleşme kalemleri eklenince pahalılaşır. Vergiler hariç. '
-                    'Gece tarifesi yalnız 8 saattir (22–06): daha uzun pompalama gündüz dilimine taşar, havuz bunu önler.</p>',
+                    'Gece tarifesi yalnız 8 saattir (22–06): daha uzun pompalama gündüz dilimine taşar.</p>',
                     unsafe_allow_html=True)
         st.divider()
 

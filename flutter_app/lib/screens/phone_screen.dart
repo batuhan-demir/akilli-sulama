@@ -88,8 +88,11 @@ class _PhoneScreenState extends State<PhoneScreen> {
             keyboardType: TextInputType.phone,
             autofocus: true,
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
-              LengthLimitingTextInputFormatter(17),
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9 ]')),
+              TextInputFormatter.withFunction(
+                (previous, next) =>
+                    next.text.replaceAll(' ', '').length > 11 ? previous : next,
+              ),
             ],
             onSubmitted: (_) => _submit(),
           ),

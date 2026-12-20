@@ -21,7 +21,7 @@ BAND_HOURS = {"Gece": 8, "Gündüz": 11, "Puant": 5}
 GROUP_REGULATED = "Düzenlenmiş tarife (bugün geçerli)"
 GROUP_MARKET = "Saatlik fiyatlı sözleşme (PTF)"
 
-KEY_SINGLE, KEY_HABIT, KEY_NIGHT_FIRST, KEY_POND = "single", "habit", "night_first", "pond"
+KEY_SINGLE, KEY_HABIT, KEY_NIGHT_FIRST = "single", "habit", "night_first"
 KEY_MARKET, KEY_MARKET_POND = "market", "market_pond"
 
 # 5 Nisan 2025 - 3 Nisan 2026 tarifesi (EPDK Kurul Kararı 13426). İkincil kaynaktan alındı, Resmî Gazete'den okunmadı.
@@ -71,10 +71,6 @@ def season_comparison(season_kwh: float, pump_hours: int, habit_hours: list[int]
 
     night_first_label = "Üç zamanlı · tamamı gece" if fits_in_night else "Üç zamanlı · önce gece, puanttan kaçın"
     rows.append((KEY_NIGHT_FIRST, night_first_label, GROUP_REGULATED, night_first_tl))
-
-    if not fits_in_night:
-        pond_label = f"Üç zamanlı + havuz · tamamı gece ({BAND_HOURS['Gece']} saat)"
-        rows.append((KEY_POND, pond_label, GROUP_REGULATED, season_kwh * BAND_RATES["Gece"]))
 
     rows.append((KEY_MARKET, "Saatlik sözleşme · her gün en ucuz saatler", GROUP_MARKET, market_smart_tl))
 
