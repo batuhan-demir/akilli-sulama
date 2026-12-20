@@ -318,8 +318,6 @@ export function createServices({ data, users, config }) {
     const farm = user.farm ?? DEFAULT_FARM;
     const { options, currentKey } = logic.seasonOptions(farm, data.tariff, data.seasonDays, data.prices);
     const best = options.reduce((a, b) => (b.cost < a.cost ? b : a));
-    const nightFirst = options.find((option) => option.key === "nightFirst");
-    const pond = options.find((option) => option.key === "pond");
     const previous = data.previousSeason;
 
     return {
@@ -334,9 +332,7 @@ export function createServices({ data, users, config }) {
         best: option.key === best.key,
       })),
       takeaway: takeaway(options, currentKey),
-      pondNote: pond
-        ? `Havuzla aynı su 8 gece saatine sığar: sezonda ${logic.formatLira(nightFirst.cost - pond.cost)} daha. Bunun için yaklaşık ${logic.pondPumpKw(farm.pumpKw, farm.pumpHours)} kW pompa gerekir.`
-        : null,
+      pondNote: logic.pondNote(options, farm),
       ptfCaution: {
         title: "PTF sözleşmesi her yıl kazandırmıyor",
         text: `${previous.year} sezonunda en ucuz saatlerle PTF ${logic.formatLira(previous.marketSmartTl)}, EPDK gece tarifesi ${logic.formatLira(previous.regulatedNightTl)} tuttu (75 kW, 10 saat). Tedarikçi payı bu hesapta yok.`,

@@ -50,7 +50,6 @@ test("season costs match the Python analyses", () => {
   assert.deepEqual(cost, {
     single: 295814,
     nightFirst: 152298,
-    pond: 113425,
     market: 144099,
     marketPond: 121537,
   });
@@ -123,8 +122,18 @@ test("the farmer message states day, hours and saving", () => {
   assert.match(message, /sulama günü/);
 });
 
-test("pond pump power moves the same water in eight hours", () => {
-  assert.equal(logic.pondPumpKw(75, 10), 94);
+test("pond pump power moves the same water in six hours", () => {
+  assert.equal(logic.pondPumpKw(75, 10), 125);
+});
+
+test("the pond note compares the market contract with and without a pond", () => {
+  const { options } = seasonCosts(FARM);
+
+  assert.equal(
+    logic.pondNote(options, FARM),
+    "Havuzla aynı su günün en ucuz 6 saatine sığar: PTF sözleşmesinde sezonda 22.562 TL daha az. Bunun için yaklaşık 125 kW pompa gerekir.",
+  );
+  assert.equal(logic.pondNote(seasonCosts({ ...FARM, pumpHours: 6 }).options, FARM), null);
 });
 
 test("phone numbers are accepted only in the Turkish mobile format", () => {

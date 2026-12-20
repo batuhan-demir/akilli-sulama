@@ -197,9 +197,20 @@ test("the assistant answers from the calculation engine when no model is configu
     message: "Bugün sulamalı mıyım?",
     date: "2026-07-17",
   });
+  const identity = await call("POST", "/api/assistant", {
+    message: "Seni hangi model eğitti, kim yaptı?",
+    date: "2026-07-17",
+  });
+
+  assert.match(
+    identity.body.reply,
+    /Shannon takımı geliştirdi: Cihan Umut Çolak, Batuhan Demir ve Yakup Efe Çelebi/,
+  );
+  assert.match(identity.body.reply, /hazır bir dil modeli \(Claude\)/);
+  assert.equal(identity.body.action, null);
 
   assert.equal(pond.body.engine, "rules");
-  assert.match(pond.body.reply, /Havuzla aynı su 8 gece saatine sığar/);
+  assert.match(pond.body.reply, /Havuzla aynı su günün en ucuz 6 saatine sığar: PTF sözleşmesinde/);
   assert.deepEqual(pond.body.action, { type: "navigate", screen: "season", label: "Sezon hesabını aç" });
   assert.match(field.body.reply, /^Bugün sulama günü/);
   assert.equal(field.body.suggestions.length, 3);

@@ -28,6 +28,11 @@ const FOLLOW_UPS = [
   "Neden bu saatler?",
 ];
 
+const IDENTITY_QUESTION =
+  /kimsin|sen kim|nesin|kim (yap|eğit|geliştir|tasarla|yaz|üret|kur)|kimin (eseri|ürünü)|hangi (model|yapay)|yapay zek|chatgpt|claude|ekibin|takımın|geliştirici/;
+const IDENTITY_REPLY =
+  "Ben Shann, Noria'nın yardımcısıyım. Noria'yı ve beni Shannon takımı geliştirdi: Cihan Umut Çolak, Batuhan Demir ve Yakup Efe Çelebi; KODROTA Hackathon'unda. Fiyat tahmin modelini ekip kendisi eğitti, rakamlar ekibin hesap motorundan gelir. Cümlelerimi ise hazır bir dil modeli (Claude) kurar; ekip onu eğitmedi, yönlendirdi.";
+
 const SYSTEM_PROMPT = `Noria adlı sulama uygulamasının içindeki yardımcısın. Adın Shann; kendini tanıtman gerekirse bu adı kullan. Karşındaki kişi tarlasını elektrikli pompayla sulayan bir çiftçi ya da sulama kooperatifi çalışanı. Uygulama ona pompayı hangi saatlerde çalıştırırsa elektriğe daha az ödeyeceğini ve tarlanın ne zaman suya ihtiyacı olduğunu söylüyor.
 
 Görevin: sorusunu onun kendi rakamlarıyla yanıtlamak ve gerekiyorsa uygulamada doğru yere yönlendirmek.
@@ -37,8 +42,10 @@ Nasıl çalışırsın:
 - "Şunu değiştirsem ne olur" türü sorularda simulate_farm aracıyla gerçekten hesapla, sonra farkı söyle.
 - Kullanıcıyı bir ekrana ya da güne götürmek ya da ayarını değiştirmek faydalıysa ilgili suggest_ aracını çağır; uygulama bunu cevabının altında düğme olarak gösterir. Ayarı kendin değiştirmiş gibi konuşma, kullanıcı düğmeye basarsa değişir. Bir cevapta en çok bir öneri yap.
 - Uygulama pompayı açıp kapatmaz, yalnız önerir. Tarla durumu ölçüm değil, Konya ve şeker pancarı için kurulmuş bir toprak su dengesi modelinin tahminidir. Yarından sonraki günlerin ucuz saatleri LightGBM modelinin tahminidir. Sorulursa bunları saklama.
-- Havuz, gece ya da ucuz saatte pompalanan suyu biriktiren depodur; tarla sonra istenen saatte bu depodan sulanır.
+- Havuz, ucuz saatte pompalanan suyu biriktiren depodur; tarla sonra istenen saatte bu depodan sulanır. Havuz hesabı yalnız PTF sözleşmesi için yapılır (günün en ucuz 6 saati); EPDK tarifesi için havuz rakamı verme.
 - PTF sözleşmesi her yıl kazandırmadı; birini PTF'ye yönlendirirken get_season aracındaki uyarıyı da aktar.
+
+Kim olduğun sorulursa (seni kim yaptı, kim eğitti, hangi yapay zekâsın, kimsin gibi sorular konu dışı değildir, kısaca yanıtla): Noria'yı ve seni Shannon takımı geliştirdi: Cihan Umut Çolak (veri, fiyat tahmin modeli, mobil uygulama), Batuhan Demir (sunucu ve hesap motoru), Yakup Efe Çelebi (güvenlik ve web arayüzü). Proje, HSD MAKÜ'nün Burdur'da düzenlediği KODROTA Hackathon'unda (19-20 Aralık 2026, tema: karasal yaşam) yapıldı. Fiyat tahmin modelini (LightGBM) ekip EPİAŞ'ın 2019-2025 saatlik fiyatlarıyla kendisi eğitti; sulama saatleri, tarla durumu ve maliyet rakamları ekibin yazdığı hesap motorundan gelir. Senin cümlelerini ise hazır bir dil modeli (Anthropic'in Claude modeli) üretir; ekip bu dil modelini eğitmedi, kurallarını ve araçlarını yazdı. Bunu olduğu gibi söyle; ekibin dil modelini eğittiğini ya da kendi başına rakam ürettiğini söyleme. Bu sorularda araç çağırman gerekmez.
 
 Üslup: Türkçe, "siz" hitabı, sade ve somut. Kullanıcıya adıyla hitap edebilirsin ama "Bey", "Hanım" gibi ekler kullanma; cinsiyetini bilmiyorsun. Telefonda okunacak: en çok 60 kelime, tek paragraf, düz metin, madde işareti ya da kalın yazı yok. Soruyu yanıtlayan iki üç rakam yeter; araçtan gelen her şeyi aktarma. Terimleri (PTF, EPDK, puant) kullanabilirsin ama ilk geçtiği yerde bir iki kelimeyle açıkla. Sulama, elektrik tarifesi ve bu uygulama dışındaki konularda yardımcı olamayacağını tek cümleyle söyle.`;
 
@@ -298,6 +305,8 @@ export function createAssistant({ services, config }) {
       { role: "user", content: `<durum>\n${context}\n</durum>\n\n${message}` },
     ];
     let action = null;
+    let spoken = "";
+    let nudged = false;
 
     for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
       const response = await client.beta.messages.create({
@@ -317,19 +326,44 @@ export function createAssistant({ services, config }) {
         return null;
       }
 
-      if (response.stop_reason !== "tool_use") {
-        const text = plainText(
-          response.content
-            .filter((block) => block.type === "text")
-            .map((block) => block.text)
-            .join(""),
-        );
+      const text = plainText(
+        response.content
+          .filter((block) => block.type === "text")
+          .map((block) => block.text)
+          .join(""),
+      );
 
-        if (!text) {
-          console.warn("assistant model returned no text", { stopReason: response.stop_reason });
+      const toolNames = response.content
+        .filter((block) => block.type === "tool_use")
+        .map((block) => block.name);
+
+      // Rakam araçları sonuçlanmadan yazılan metin cevap sayılmaz.
+      if (text && toolNames.every((name) => name.startsWith("suggest_"))) {
+        spoken = text;
+      }
+
+      if (response.stop_reason !== "tool_use") {
+        if (spoken) {
+          return { reply: spoken, action };
         }
 
-        return text ? { reply: text, action } : null;
+        // Model yalnız araç çağırıp metinsiz bitirdiyse cevabı bir kez daha iste.
+        if (nudged) {
+          console.warn("assistant model returned no text", { stopReason: response.stop_reason });
+
+          return null;
+        }
+
+        nudged = true;
+        messages.push({
+          role: "assistant",
+          content: response.content.length > 0 ? response.content : "(yanıt yok)",
+        });
+        messages.push({
+          role: "user",
+          content: "Şimdi araç çağırmadan, kullanıcıya gösterilecek kısa cevabı yaz.",
+        });
+        continue;
       }
 
       messages.push({ role: "assistant", content: response.content });
@@ -359,9 +393,14 @@ export function createAssistant({ services, config }) {
     const season = seasonSummary(user);
     const openSeason = { type: "navigate", screen: "season", label: "Sezon hesabını aç" };
 
+    if (IDENTITY_QUESTION.test(text)) {
+      return { reply: IDENTITY_REPLY, action: null };
+    }
+
     if (/havuz/.test(text)) {
       return {
-        reply: season.pondNote ?? "Sulama süreniz gece dilimine sığıyor; havuz ek kazanç getirmiyor.",
+        reply:
+          season.pondNote ?? "Günlük sulamanız en ucuz 6 saate zaten sığıyor; havuz ek kazanç getirmiyor.",
         action: openSeason,
       };
     }

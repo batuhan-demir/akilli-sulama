@@ -178,15 +178,6 @@ function seasonOptions(farm, rates, seasonDays, pricesByDay) {
     cost: nightFirstCost,
   });
 
-  if (!fitsInNight) {
-    options.push({
-      key: "pond",
-      group: "epdk",
-      label: "EPDK üç zamanlı ve havuz, tamamı gece",
-      cost: seasonKwh * rates.night,
-    });
-  }
-
   if (farm.tariffType === "ptf" && marketHabitCost - marketCost > 1) {
     options.push({
       key: "marketHabit",
@@ -226,9 +217,25 @@ function seasonOptions(farm, rates, seasonDays, pricesByDay) {
   return { options, currentKey, seasonKwh };
 }
 
-/** Pump power needed to move the same daily water within the night band. @param {number} pumpKw @param {number} pumpHours */
+/** Pump power needed to move the same daily water within the pond hours. @param {number} pumpKw @param {number} pumpHours */
 function pondPumpKw(pumpKw, pumpHours) {
-  return Math.ceil((pumpKw * pumpHours) / BAND_HOURS.night);
+  return Math.ceil((pumpKw * pumpHours) / MARKET_POND_HOURS);
+}
+
+/**
+ * @param {{ key: string, cost: number }[]} options
+ * @param {{ pumpKw: number, pumpHours: number }} farm
+ * @returns {string | null}
+ */
+function pondNote(options, farm) {
+  const market = options.find((option) => option.key === "market");
+  const pond = options.find((option) => option.key === "marketPond");
+
+  if (!market || !pond) {
+    return null;
+  }
+
+  return `Havuzla aynı su günün en ucuz ${MARKET_POND_HOURS} saatine sığar: PTF sözleşmesinde sezonda ${formatLira(market.cost - pond.cost)} daha az. Bunun için yaklaşık ${pondPumpKw(farm.pumpKw, farm.pumpHours)} kW pompa gerekir.`;
 }
 
 /** @param {number} amount */
@@ -318,6 +325,7 @@ const api = {
   clock,
   seasonOptions,
   pondPumpKw,
+  pondNote,
   formatLira,
   formatDay,
   formatDayShort,
