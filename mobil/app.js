@@ -11,6 +11,7 @@
   // Gösterim sürümü: SMS gönderilmez, bu kod her zaman geçerlidir.
   const DEMO_CODE = "123456";
   const PUMP_KW_CHOICES = [37, 55, 75, 90, 110];
+  const PHONE_DIGITS = 11;
   const PUMP_HOUR_CHOICES = [6, 8, 10, 12];
   const QUESTION_COUNT = 4;
   const FORECAST_DAYS = 5;
@@ -318,7 +319,7 @@
         <p class="lead">Günlük plan mesajını bu numaraya göndeririz.</p>
         <label class="field">
           <span class="field-label">Cep telefonu</span>
-          <input class="input" id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="05XX XXX XX XX"
+          <input class="input" id="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="14" placeholder="05XX XXX XX XX"
             data-draft="phone" value="${escapeHtml(state.draft.phone)}" />
           <span class="note">Yalnız doğrulama ve plan mesajı için kullanılır.</span>
         </label>
@@ -626,8 +627,7 @@
     const { options, currentKey } = logic.seasonOptions(farm, data.tariff, data.seasonDays, data.prices);
     const highest = Math.max(...options.map((option) => option.cost));
     const best = options.reduce((a, b) => (b.cost < a.cost ? b : a));
-    const nightFirst = options.find((option) => option.key === "nightFirst");
-    const pond = options.find((option) => option.key === "pond");
+    const pondText = logic.pondNote(options, farm);
     const previous = data.previousSeason;
     const backtest = data.forecastBacktest;
 
@@ -649,9 +649,7 @@
       })
       .join("");
 
-    const pondNote = pond
-      ? `<p>Havuzla aynı su 8 gece saatine sığar: sezonda ${logic.formatLira(nightFirst.cost - pond.cost)} daha. Bunun için yaklaşık ${logic.pondPumpKw(farm.pumpKw, farm.pumpHours)} kW pompa gerekir.</p>`
-      : "";
+    const pondNote = pondText ? `<p>${pondText}</p>` : "";
 
     return `
       <main class="screen season">
@@ -957,8 +955,7 @@
     const single = options.find((option) => option.key === "single");
     const highest = Math.max(...options.map((option) => option.cost));
     const best = options.reduce((a, b) => (b.cost < a.cost ? b : a));
-    const nightFirst = options.find((option) => option.key === "nightFirst");
-    const pond = options.find((option) => option.key === "pond");
+    const pondText = logic.pondNote(options, farm);
     const previous = data.previousSeason;
     const backtest = data.forecastBacktest;
     const groupTitle = { epdk: "EPDK düzenlenmiş tarife", ptf: "PTF'ye endeksli sözleşme" };
@@ -1013,7 +1010,7 @@
         <aside class="desk-col">
           <section class="desk-block">
             <div class="shann-row"><img class="shann" src="maskot/shann-isaret.webp" alt="" /><p class="takeaway">${seasonTakeaway(options, currentKey)}</p></div>
-            ${pond ? `<p>Havuzla aynı su 8 gece saatine sığar: sezonda ${logic.formatLira(nightFirst.cost - pond.cost)} daha. Bunun için yaklaşık ${logic.pondPumpKw(farm.pumpKw, farm.pumpHours)} kW pompa gerekir.</p>` : ""}
+            ${pondText ? `<p>${pondText}</p>` : ""}
           </section>
           <section class="desk-block">
             <h2 class="desk-title">PTF sözleşmesi her yıl kazandırmıyor</h2>
@@ -1366,6 +1363,14 @@
 
   root.addEventListener("input", (event) => {
     const field = event.target.dataset.draft;
+
+    if (field === "phone") {
+      const digits = event.target.value.replace(/\D/g, "").slice(0, PHONE_DIGITS);
+
+      if (event.target.value.replace(/\D/g, "").length > PHONE_DIGITS) {
+        event.target.value = digits;
+      }
+    }
 
     if (field) {
       state.draft[field] = event.target.value;
