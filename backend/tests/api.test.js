@@ -206,7 +206,7 @@ test("the assistant answers from the calculation engine when no model is configu
     identity.body.reply,
     /Shannon takımı geliştirdi: Cihan Umut Çolak, Batuhan Demir ve Yakup Efe Çelebi/,
   );
-  assert.match(identity.body.reply, /hazır bir dil modeli \(Claude\)/);
+  assert.match(identity.body.reply, /Fiyat tahmin modelini ekip kendisi eğitti/);
   assert.equal(identity.body.action, null);
 
   assert.equal(pond.body.engine, "rules");
