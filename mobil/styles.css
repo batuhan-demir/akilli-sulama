@@ -1835,3 +1835,9 @@ button {
 .auth-shann {
   min-width: 0;
 }
+
+.chips {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}

@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import logic from "../../mobil/logic.js";
 
 const DEFAULT_FARM = { pumpKw: 75, pumpHours: 10, tariffType: "single", habit: "night" };
-const PUMP_KW_CHOICES = [37, 55, 75, 110];
+const PUMP_KW_CHOICES = [37, 55, 75, 90, 110];
 const PUMP_HOUR_CHOICES = [6, 8, 10, 12];
 const DEFAULT_DAY = "2026-07-17";
 const FORECAST_DAYS = 5;

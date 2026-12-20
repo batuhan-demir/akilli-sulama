@@ -10,7 +10,7 @@
   const DEFAULT_DAY = "2026-07-17";
   // Gösterim sürümü: SMS gönderilmez, bu kod her zaman geçerlidir.
   const DEMO_CODE = "123456";
-  const PUMP_KW_CHOICES = [37, 55, 75, 110];
+  const PUMP_KW_CHOICES = [37, 55, 75, 90, 110];
   const PUMP_HOUR_CHOICES = [6, 8, 10, 12];
   const QUESTION_COUNT = 4;
   const FORECAST_DAYS = 5;
