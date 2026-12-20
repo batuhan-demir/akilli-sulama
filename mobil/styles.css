@@ -1531,3 +1531,15 @@ button {
 .dtable tr.best .barcell i {
   background: var(--accent);
 }
+
+.welcome h1 {
+  font-size: 29px;
+}
+
+.welcome .shann {
+  width: 72px;
+}
+
+.welcome .hours {
+  height: 76px;
+}

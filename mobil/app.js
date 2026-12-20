@@ -307,7 +307,7 @@
         <section class="card">
           ${hourStrip(hours, "ptf", prices, true)}
           <p class="demo-line">Yarın pompa: ${logic.rangesText(hours)}</p>
-          <p class="note">${logic.formatDay(DEFAULT_DAY)} günü PTF'si, en ucuz 10 saat. EPDK tarifesindeyseniz gece, gündüz ve puant dilimlerine göre hesaplarız.</p>
+          <p class="note">${logic.formatDay(DEFAULT_DAY)} PTF'si, en ucuz 10 saat.</p>
         </section>
         <div class="spacer"></div>
         <button class="button" data-action="start">Başlayalım</button>
