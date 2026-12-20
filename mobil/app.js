@@ -207,6 +207,13 @@
   }
 
   // ---------------------------------------------------------------- parçalar
+  function nowrapRanges(hours) {
+    return logic
+      .hourRanges(hours)
+      .map((range) => `<span class="nowrap">${logic.clock(range.start)}-${logic.clock(range.end)}</span>`)
+      .join(" ve ");
+  }
+
   function icon(name) {
     return `<svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
   }
@@ -451,7 +458,7 @@
 
     return `
       <section class="hero">
-        <p class="statement">Pompayı ${logic.rangesText(plan.hours)} arasında çalıştırın.</p>
+        <p class="statement">Pompayı ${nowrapRanges(plan.hours)} arasında çalıştırın.</p>
         <p>${detail}</p>
       </section>`;
   }

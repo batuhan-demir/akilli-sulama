@@ -944,3 +944,7 @@ button {
   border-color: var(--accent);
   color: var(--on-accent);
 }
+
+.nowrap {
+  white-space: nowrap;
+}

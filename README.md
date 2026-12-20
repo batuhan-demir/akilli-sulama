@@ -75,20 +75,44 @@ python analiz/on_analiz.py         # yalnız bu betik Open-Meteo'dan veri çeker
 Çiftçi mesajını yapay zekâyla yazdırmak isteğe bağlıdır: `ant auth login` ile oturum açın ya da `ANTHROPIC_API_KEY`
 ortam değişkenini tanımlayın. Tanımlı değilse panel hazır şablonu kullanır.
 
-## Mobil tasarım prototipi
+## Mobil uygulama, API ve yardımcı
 
-Çiftçinin göreceği ekranlar `mobil/` klasöründe, telefon çerçevesinde tıklanabilir bir prototip olarak duruyor.
-Dört ekran: açılış, üç soru, günlük plan, sezon hesabı. Açık ve koyu tema var.
-
-- Rakamlar gerçek: resmî tarife ve 2026 sezonunun toprak su dengesi (`analiz/export_mobile_data.py` üretir).
-- Plan ve tarife hesabı `mobil/logic.js` içinde saf fonksiyonlardır; Python hesabıyla aynı sonucu verdiği testlidir.
-- Bu bir tasarım prototipidir: mağaza uygulaması değildir, pompayı açıp kapatmaz, mesajı yapay zekâyla yazmaz.
+| Parça | Klasör | Ne yapar |
+|---|---|---|
+| API | `backend/` | Express 5. Telefonla giriş, günlük plan, sezon hesabı, model tahmini, yardımcı |
+| Web prototipi | `mobil/` | Telefon çerçevesinde tıklanabilir arayüz; API ile aynı adresten açılır |
+| Flutter uygulaması | `flutter_app/` | Aynı ekranların Android uygulaması; her şeyi API'den alır |
+| Ortak hesap | `mobil/logic.js` | Plan ve tarife kuralları; API ve web prototipi aynı dosyayı kullanır |
 
 ```bash
-cd mobil
-python -m http.server 8080        # http://localhost:8080
-npm install && npm run lint && npm test
+python analiz/export_mobile_data.py     # analizlerden API verisini üretir
+cd backend && npm install
+npm start                               # http://localhost:3000 (web prototipi de burada)
+npm run lint && npm test
 ```
+
+**Giriş gösterim amaçlıdır:** SMS gönderilmez, doğrulama kodu her zaman `123456`.
+
+### Model nerede kullanılıyor
+
+| Yer | Ne yapıyor | Ölçüm |
+|---|---|---|
+| Plan ekranı, "Sonraki günler" | PTF yalnız yarın için bellidir. LightGBM sonraki günlerin en ucuz saatlerini tahmin eder | 2026 sezonunda 10 saatin ortalama 8,2'si tuttu |
+| `GET /api/forecast` | Yayımlanan son fiyat gününden sonraki 7 gün için canlı tahmin | Gerçek fiyat henüz yok, ölçülemez |
+| Sezon ekranı | Sezon başlamadan PTF sözleşmesinin beklenen kazancı | 2026: model %38,5, fiyat bilinerek %42,0, basit kural %37,8 |
+
+### Yardımcı
+
+Sağ alttaki düğme bir sohbet açar. Yardımcı (Claude) rakamları kendisi üretmez: plan, sezon, varsayım ve tahmin hesaplarını
+araç olarak çağırır, sonucu çiftçinin diliyle anlatır. "Pompayı 110 kW yapsam?" gibi sorularda gerçekten yeniden hesaplar.
+Ekran açma, gün açma ya da ayar değiştirme önerilerini düğme olarak gösterir; kullanıcı basmadan hiçbir şey değişmez.
+
+- `ANTHROPIC_API_KEY` tanımlıysa yapay zekâ yanıt verir (denemelerde 2-8 saniye).
+- Tanımlı değilse ya da çağrı başarısız olursa aynı hesaplardan hazır yanıt döner; cevabın altında hangisi olduğu yazar.
+- Karşılama mesajı kişiye özeldir: çiftçinin kendi sezon rakamından en büyük kaybı söyler.
+
+![Plan](docs/mobil/4-plan.png)
+![Yardımcı](docs/mobil/5-yardimci.png)
 
 ## Veri hattı
 
@@ -98,7 +122,7 @@ npm install && npm run lint && npm test
 | Temizlik | Tekrarlı saat denetimi, sezon filtresi, günlük ortalaması sıfır olan günlerin tahmin modelinden çıkarılması |
 | Model | Doğrusal ağaçlı LightGBM, genişleyen pencere; FAO-56 toprak su dengesi simülasyonu |
 | Yazılım | Streamlit paneli, altı sekme, dört tarife modu |
-| LLM | Günlük plandan çiftçi mesajı (Claude) |
+| LLM | Uygulama içi yardımcı: Claude, hesap motorunu araç olarak kullanır |
 
 ## Kaynaklar
 
