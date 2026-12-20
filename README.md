@@ -75,6 +75,21 @@ python analiz/on_analiz.py         # yalnız bu betik Open-Meteo'dan veri çeker
 Çiftçi mesajını yapay zekâyla yazdırmak isteğe bağlıdır: `ant auth login` ile oturum açın ya da `ANTHROPIC_API_KEY`
 ortam değişkenini tanımlayın. Tanımlı değilse panel hazır şablonu kullanır.
 
+## Mobil tasarım prototipi
+
+Çiftçinin göreceği ekranlar `mobil/` klasöründe, telefon çerçevesinde tıklanabilir bir prototip olarak duruyor.
+Dört ekran: açılış, üç soru, günlük plan, sezon hesabı. Açık ve koyu tema var.
+
+- Rakamlar gerçek: resmî tarife ve 2026 sezonunun toprak su dengesi (`analiz/export_mobile_data.py` üretir).
+- Plan ve tarife hesabı `mobil/logic.js` içinde saf fonksiyonlardır; Python hesabıyla aynı sonucu verdiği testlidir.
+- Bu bir tasarım prototipidir: mağaza uygulaması değildir, pompayı açıp kapatmaz, mesajı yapay zekâyla yazmaz.
+
+```bash
+cd mobil
+python -m http.server 8080        # http://localhost:8080
+npm install && npm run lint && npm test
+```
+
 ## Veri hattı
 
 | Adım | Bu projede |
