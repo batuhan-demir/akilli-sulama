@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -69,6 +70,35 @@ test("the demo code signs the farmer in", async () => {
 test("protected routes refuse a missing or forged token", async () => {
   assert.equal((await call("GET", "/api/plan", null, null)).status, 401);
   assert.equal((await call("GET", "/api/plan", null, `${token}x`)).status, 401);
+});
+
+test("the session token is a signed JWT and unsigned or tampered tokens are refused", async () => {
+  const [header, payload, signature] = token.split(".");
+  const decode = (part) => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const claims = decode(payload);
+  const unsigned = `${encode({ alg: "none", typ: "JWT" })}.${payload}.`;
+  const tampered = `${header}.${encode({ ...claims, phone: "05559998877" })}.${signature}`;
+
+  assert.deepEqual(decode(header), { alg: "HS256", typ: "JWT" });
+  assert.equal(claims.exp - claims.iat, config.tokenTtlMs / 1000);
+  assert.equal((await call("GET", "/api/plan", null, unsigned)).status, 401);
+  assert.equal((await call("GET", "/api/plan", null, tampered)).status, 401);
+});
+
+test("sessions issued before the move to JWT stay valid until they expire", async () => {
+  const sign = (part) => crypto.createHmac("sha256", config.tokenSecret).update(part).digest("base64url");
+  const legacy = (issuedAt) => {
+    const part = Buffer.from(JSON.stringify({ phone: "05321234805", issuedAt })).toString("base64url");
+
+    return `${part}.${sign(part)}`;
+  };
+
+  assert.equal((await call("GET", "/api/me", null, legacy(Date.now()))).status, 200);
+  assert.equal(
+    (await call("GET", "/api/me", null, legacy(Date.now() - config.tokenTtlMs - 1000))).status,
+    401,
+  );
 });
 
 test("the profile is validated and saved", async () => {

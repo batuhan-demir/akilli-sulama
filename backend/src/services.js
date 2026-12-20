@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 
+import jwt from "jsonwebtoken";
+
 // Plan ve tarife kuralları tek yerde durur: mobil prototip de aynı dosyayı kullanır.
 import logic from "../../mobil/logic.js";
 
@@ -10,6 +12,7 @@ const DEFAULT_DAY = "2026-07-17";
 const FORECAST_DAYS = 5;
 const POND_KEYS = new Set(["pond", "marketPond"]);
 const BAND_NAMES = { night: "gece", day: "gündüz", peak: "puant" };
+const TOKEN_ALGORITHM = "HS256";
 const HABIT_NAMES = { night: "gece", day: "gündüz", evening: "akşam" };
 const TARIFF_NAMES = {
   single: "EPDK tek zamanlı",
@@ -41,33 +44,47 @@ function whole(value) {
  */
 export function createServices({ data, users, config }) {
   // ------------------------------------------------------------ oturum
-  function sign(payload) {
-    return crypto.createHmac("sha256", config.tokenSecret).update(payload).digest("base64url");
-  }
-
-  // Profil anahtarın içinde de taşınır: kayıt dosyası olmayan bir sunucu kopyası kullanıcıyı yine tanır.
+  // Profil jetonun içinde de taşınır: kayıt dosyası olmayan bir sunucu kopyası kullanıcıyı yine tanır.
   function issueToken(user) {
     const claims = {
       phone: user.phone,
       name: user.name,
       farm: user.farm,
       updatedAt: user.updatedAt ?? 0,
-      issuedAt: Date.now(),
     };
-    const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
 
-    return `${payload}.${sign(payload)}`;
+    return jwt.sign(claims, config.tokenSecret, {
+      algorithm: TOKEN_ALGORITHM,
+      expiresIn: Math.floor(config.tokenTtlMs / 1000),
+    });
+  }
+
+  function claimsToUser(claims) {
+    const { phone, name = null, farm = null, updatedAt = 0 } = claims ?? {};
+
+    return typeof phone === "string" ? { phone, name, farm, updatedAt } : null;
   }
 
   /** @param {string} token @returns {{ phone: string, name: string | null, farm: object | null, updatedAt: number } | null} */
   function verifyToken(token) {
-    const [payload, signature] = token.split(".");
+    try {
+      return claimsToUser(jwt.verify(token, config.tokenSecret, { algorithms: [TOKEN_ALGORITHM] }));
+    } catch {
+      return verifyLegacyToken(token);
+    }
+  }
 
-    if (!payload || !signature) {
+  // JWT'ye geçmeden önce verilmiş oturumlar süreleri dolana kadar geçerli kalır.
+  function verifyLegacyToken(token) {
+    const [payload, signature, extra] = token.split(".");
+
+    if (!payload || !signature || extra !== undefined) {
       return null;
     }
 
-    const expected = Buffer.from(sign(payload));
+    const expected = Buffer.from(
+      crypto.createHmac("sha256", config.tokenSecret).update(payload).digest("base64url"),
+    );
     const given = Buffer.from(signature);
 
     if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {
@@ -76,9 +93,8 @@ export function createServices({ data, users, config }) {
 
     try {
       const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-      const { phone, name = null, farm = null, updatedAt = 0 } = claims;
 
-      return Date.now() - claims.issuedAt < config.tokenTtlMs ? { phone, name, farm, updatedAt } : null;
+      return Date.now() - claims.issuedAt < config.tokenTtlMs ? claimsToUser(claims) : null;
     } catch {
       return null;
     }
