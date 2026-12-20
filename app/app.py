@@ -1,10 +1,11 @@
 """Akıllı Sulama Pompası: demo web paneli (Streamlit).
 
-Çalıştırma (08_akilli_sulama klasöründen):
-    ../../epias_bitirme/.venv/Scripts/python -m streamlit run app/app.py
-Veri: EPİAŞ PTF ve gerçek zamanlı üretim (ana projenin önbelleği, yalnız okunur).
+Çalıştırma (depo kökünden):
+    streamlit run app/app.py
+Veri: EPİAŞ PTF ve gerçek zamanlı üretim (data/epias), analiz çıktıları (cikti/).
 """
 
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -13,15 +14,23 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import farmer_message
+import results
+
 KOK = Path(__file__).resolve().parents[1]
 EPIAS = KOK / "data" / "epias"
 GECE = [22, 23, 0, 1, 2, 3, 4, 5, 6, 7]
 ALISKANLIK = {"Gece 22:00–08:00": GECE, "Gündüz 08:00–18:00": list(range(8, 18)), "Akşam 14:00–24:00": list(range(14, 24))}
 UC_ZAMAN = {**{h: "Gece" for h in [22, 23, 0, 1, 2, 3, 4, 5]}, **{h: "Gündüz" for h in range(6, 17)},
             **{h: "Puant" for h in range(17, 22)}}
+SEZON_BAS, SEZON_SON = 415, 930  # sulama sezonu: 15 Nisan - 30 Eylül (ay * 100 + gün)
+ORNEK_GUN = date(2026, 7, 7)     # 2026 sezon toplamına yakın, sıradan bir yaz günü
 GES_PERFORMANS = 0.75  # VARSAYIM: panel kWp başına tepe saat çıkışı oranı
 YESIL, GRI, KIRMIZI = "#2f7d55", "#c9d1d3", "#b5543c"
 MODLAR = ["① PTF'ye endeksli sözleşme", "② EPDK üç zamanlı tarife", "③ Kendi GES'im + havuz", "④ Kooperatif (çok pompa)"]
+MAVI, TURUNCU = "#3b78a8", "#d98a2b"
 
 st.set_page_config(page_title="Akıllı Sulama Pompası", page_icon="💧", layout="wide")
 st.markdown("""
@@ -49,6 +58,16 @@ def gunes_profili() -> pd.DataFrame:
     t = pd.to_datetime(df["date"].str[:19])
     prof = df.assign(ay=t.dt.month, saat=t.dt.hour).groupby(["ay", "saat"])["sun"].mean().unstack()
     return prof.div(prof.max(axis=1), axis=0).fillna(0)
+
+
+def sezon_ici(d: date) -> bool:
+    return SEZON_BAS <= d.month * 100 + d.day <= SEZON_SON
+
+
+def son_tam_sezon(s: pd.Series) -> int:
+    """Verisi 30 Eylül'e kadar tam olan son sulama sezonunun yılı."""
+    son = s.index.max()
+    return son.year if son.month * 100 + son.day >= SEZON_SON else son.year - 1
 
 
 def gun_fiyati(s: pd.Series, d: date) -> pd.Series:
@@ -99,9 +118,9 @@ def fiyat_grafigi(fiyat: pd.Series, secili, baslik: str, ek: pd.Series | None = 
 @st.cache_data
 def sezon_tasarrufu(kw: float, saat: int, aliskanlik: tuple) -> tuple[pd.DataFrame, pd.DataFrame]:
     s = ptf()
-    s = s[s.index.year <= 2025]
+    s = s[s.index.year <= son_tam_sezon(s)]
     md = s.index.month * 100 + s.index.day
-    s = s[(md >= 415) & (md <= 930)]
+    s = s[(md >= SEZON_BAS) & (md <= SEZON_SON)]
     gun = s.index.normalize()
     mask = np.isin(s.index.hour, taban_saatleri(list(aliskanlik), saat))
     taban = s[mask].groupby(gun[mask]).sum() * kw / 1000
@@ -119,7 +138,7 @@ def havuz_egrisi(gunluk_kwh: float, yil: int, aliskanlik: tuple, mevcut_saat: in
     s = ptf()
     s = s[s.index.year == yil]
     md = s.index.month * 100 + s.index.day
-    s = s[(md >= 415) & (md <= 930)]
+    s = s[(md >= SEZON_BAS) & (md <= SEZON_SON)]
     gun = s.index.normalize()
     mask = np.isin(s.index.hour, taban_saatleri(list(aliskanlik), mevcut_saat))
     taban = s[mask].groupby(gun[mask]).mean().sum() * gunluk_kwh / 1000
@@ -134,6 +153,7 @@ def havuz_egrisi(gunluk_kwh: float, yil: int, aliskanlik: tuple, mevcut_saat: in
 # ---------------------------------------------------------------- kenar çubuğu
 s_all = ptf()
 son_gun = s_all.index.max().date()
+son_sezon = son_tam_sezon(s_all)
 
 with st.sidebar:
     st.header("⚙️ Çiftlik bilgileri")
@@ -142,29 +162,35 @@ with st.sidebar:
     saat = st.slider("Günlük pompalama ihtiyacı (saat)", 2, 20, 10)
     aliskanlik_ad = st.selectbox("Bugün pompayı ne zaman çalıştırıyorsunuz?", list(ALISKANLIK))
     if "plan_gunu" not in st.session_state:
-        st.session_state.plan_gunu = son_gun
+        st.session_state.plan_gunu = son_gun if sezon_ici(son_gun) else ORNEK_GUN
     b1, b2 = st.columns(2)
-    if b1.button("📅 Yarın", width="stretch"):
+    if b1.button("📅 Son veri günü", width="stretch"):
         st.session_state.plan_gunu = son_gun
-    if b2.button("☀️ Örnek gün", width="stretch"):
-        st.session_state.plan_gunu = date(2025, 6, 17)
+    if b2.button("☀️ Örnek sezon günü", width="stretch"):
+        st.session_state.plan_gunu = ORNEK_GUN
     plan_gunu = st.date_input("Plan günü", min_value=date(2019, 1, 1), max_value=son_gun, key="plan_gunu",
-                              help="Yarın = EPİAŞ'ın fiyatını açıkladığı en son gün ('yarın').")
-    st.caption(f"Veri: EPİAŞ PTF · son ilan edilen gün **{son_gun:%d.%m.%Y}**")
+                              help="Canlı kullanımda bu, EPİAŞ'ın fiyatını bugün açıkladığı 'yarın'dır.")
+    st.caption(f"Veri: EPİAŞ PTF · depodaki son gün **{son_gun:%d.%m.%Y}** · son tam sezon **{son_sezon}**")
 
 aliskanlik = ALISKANLIK[aliskanlik_ad]
 fiyat = gun_fiyati(s_all, plan_gunu)
 
 # ---------------------------------------------------------------- başlık
 st.title("💧 Akıllı Sulama Pompası")
-st.markdown("**Yarının elektrik fiyatı bugünden belli. Pompanı en ucuz saatlerde çalıştır, havuzunu su bataryası yap.**")
+st.markdown("**Yarının elektrik fiyatı bugünden belli. Pompanı en ucuz saatlerde çalıştır, havuzunu su bataryası yap, "
+            "toprağa ihtiyacı kadar su ver.**")
 
 if len(fiyat) < 24:
     st.error("Bu gün için 24 saatlik fiyat bulunamadı. Başka bir gün seçin.")
     st.stop()
 
-tab_plan, tab_sezon, tab_havuz, tab_yontem = st.tabs(
-    ["📅 Günlük plan", "📈 Sezon analizi", "🔋 Su bataryası (havuz)", "ℹ️ Yöntem"])
+if not sezon_ici(plan_gunu):
+    st.info("Seçilen gün sulama sezonunun (15 Nisan – 30 Eylül) dışında. Kışın güneş az olduğu için ucuz saatler geceye "
+            "kayar ve tasarruf küçük kalır. Sezon içi bir gün için kenar çubuğundaki **Örnek sezon günü** düğmesini kullanın.")
+
+tab_plan, tab_sezon, tab_havuz, tab_su, tab_tahmin, tab_yontem = st.tabs(
+    ["📅 Günlük plan", "📈 Sezon analizi", "🔋 Su bataryası (havuz)", "🌱 Su ve toprak", "🔮 Sezon öncesi tahmin",
+     "ℹ️ Yöntem"])
 
 # ---------------------------------------------------------------- günlük plan
 with tab_plan:
@@ -184,9 +210,13 @@ with tab_plan:
         t_puant = c3.number_input("Puant (17–22)", key="t_puant", min_value=0.0, value=None, step=0.1, format="%.3f")
         sira = {"Gece": 0, "Gündüz": 1, "Puant": 2}
         secili = sorted(range(24), key=lambda h: (sira[UC_ZAMAN[h]], fiyat[h]))[:saat]
+        dilim_akilli = pd.Series([UC_ZAMAN[h] for h in secili]).value_counts()
+        dilim_taban = pd.Series([UC_ZAMAN[h] for h in taban_saat]).value_counts()
         if None in (t_gece, t_gunduz, t_puant):
             akilli_tl = taban_tl = None
-            ek_bilgi = "Tarife fiyatlarını girince TL tasarrufu hesaplanır. Plan: önce gece, sonra gündüz; puanttan kaçın."
+            ek_bilgi = ("Plan: önce gece, sonra gündüz; puanttan kaçın. Faturanızdaki birim fiyatları girince TL "
+                        "tasarrufu hesaplanır. Bu tarifede fiyat dilim içinde sabittir: zaten gece sulayan çiftçinin "
+                        "kazancı yoktur, kazanç puantta çalışan pompadadır.")
         else:
             birim = {"Gece": t_gece, "Gündüz": t_gunduz, "Puant": t_puant}
             akilli_tl = sum(birim[UC_ZAMAN[h]] for h in secili) * kw
@@ -241,7 +271,12 @@ with tab_plan:
         k3.metric("Bugünkü tasarruf", tl(taban_tl - akilli_tl),
                   f"%{100 * (1 - akilli_tl / taban_tl):.1f}" if taban_tl else None)
     else:
-        k1.metric("Akıllı plan maliyeti", "–"); k2.metric("Alışkanlık", "–"); k3.metric("Bugünkü tasarruf", "–")
+        puant_taban, puant_akilli = int(dilim_taban.get("Puant", 0)), int(dilim_akilli.get("Puant", 0))
+        gece_taban, gece_akilli = int(dilim_taban.get("Gece", 0)), int(dilim_akilli.get("Gece", 0))
+        k1.metric("Puantta (pahalı) çalışma", f"{puant_akilli} saat", f"alışkanlıkta {puant_taban} saat", delta_color="off")
+        k2.metric("Gece (ucuz) diliminde", f"{gece_akilli} saat", f"alışkanlıkta {gece_taban} saat", delta_color="off")
+        k3.metric("Puanttan kaçırılan", f"{puant_taban - puant_akilli} saat",
+                  "TL için birim fiyat girin", delta_color="off")
     k4.metric("Günün en ucuz / pahalı saati", f"{fiyat.idxmin():02d}:00 / {fiyat.idxmax():02d}:00",
               f"{fiyat.min():,.0f} / {fiyat.max():,.0f} TL/MWh", delta_color="off")
 
@@ -253,6 +288,29 @@ with tab_plan:
                     f'<b>{araliklar(secili)}</b></div>', unsafe_allow_html=True)
     if ek_bilgi:
         st.info(ek_bilgi)
+
+    plan = farmer_message.Plan(
+        day=plan_gunu, hours_text=araliklar(secili), pump_kw=kw, pump_hours=saat,
+        saving_tl=None if akilli_tl is None else taban_tl - akilli_tl,
+        saving_pct=None if akilli_tl is None or not taban_tl else 100 * (1 - akilli_tl / taban_tl),
+        cheapest_hour=int(fiyat.idxmin()), most_expensive_hour=int(fiyat.idxmax()), pump_count=n_pompa if mod == MODLAR[3] else 1)
+    with st.expander("📲 Çiftçiye gidecek mesaj", expanded=True):
+        mesaj_anahtari = (plan_gunu, mod, kw, saat, aliskanlik_ad)
+        if st.session_state.get("mesaj_anahtari") != mesaj_anahtari:
+            st.session_state.mesaj_anahtari = mesaj_anahtari
+            st.session_state.mesaj = farmer_message.template_message(plan)
+            st.session_state.mesaj_kaynagi = "Hazır şablon"
+        if farmer_message.llm_available():
+            if st.button("✨ Mesajı yapay zekâyla yaz"):
+                metin, hata = farmer_message.llm_message(plan)
+                if metin:
+                    st.session_state.mesaj, st.session_state.mesaj_kaynagi = metin, f"Yapay zekâ ({farmer_message.MODEL})"
+                else:
+                    st.warning(f"Yapay zekâ mesajı alınamadı, şablon gösteriliyor. ({hata})")
+        st.code(st.session_state.mesaj, language=None, wrap_lines=True)
+        st.caption(f"Kaynak: {st.session_state.mesaj_kaynagi}. " + (
+            "" if farmer_message.llm_available() else
+            "ANTHROPIC_API_KEY ortam değişkeni tanımlanırsa mesaj yapay zekâyla, çiftçinin diliyle yazılır."))
 
     st.plotly_chart(fiyat_grafigi(fiyat, secili, "Saatlik elektrik fiyatı (PTF) · yeşil = pompa çalışıyor", ek_seri, ek_ad),
                     width="stretch")
@@ -277,7 +335,7 @@ with tab_sezon:
     m1.metric(f"{son} sezon tasarrufu", tl(yil.loc[son, "Alışkanlık"] - yil.loc[son, "Akıllı"]),
               f"%{yil.loc[son, 'Tasarruf %']:.1f}")
     m2.metric(f"{son} akıllı plan maliyeti", tl(yil.loc[son, "Akıllı"]))
-    m3.metric(f"{yil.index.min()}'den {son}'e tasarruf oranı",
+    m3.metric(f"Tasarruf oranı, {yil.index.min()} → {son}",
               f"%{yil['Tasarruf %'].iloc[0]:.0f} → %{yil['Tasarruf %'].iloc[-1]:.0f}")
 
     c1, c2 = st.columns([1.1, 1])
@@ -310,7 +368,7 @@ with tab_havuz:
                 "kullanılır. Su havuzda bekler, tarla istediğiniz saatte sulanır.")
     gunluk_kwh = kw * saat
     c1, c2, c3 = st.columns(3)
-    h_yil = c1.selectbox("Sezon", [2025, 2024, 2023, 2022], key="hyil")
+    h_yil = c1.selectbox("Sezon", list(range(son_sezon, son_sezon - 4, -1)), key="hyil")
     kuyu = c2.number_input("Kuyu derinliği (m)", 10, 400, 100, 10)
     verim = c3.slider("Pompa verimi", 0.3, 0.8, 0.5, 0.05)
     egri = havuz_egrisi(gunluk_kwh, h_yil, tuple(aliskanlik), saat)
@@ -342,9 +400,91 @@ with tab_havuz:
                 'ister; yüksek debide boru sürtünmesi m³ başına enerjiyi biraz artırır (hesaba dahil değil). '
                 'Havuz boyutu ve debi fizik formülüyle kaba tahmindir.</p>', unsafe_allow_html=True)
 
+# ---------------------------------------------------------------- su ve toprak
+with tab_su:
+    st.subheader("🌱 Doğru saat faturayı düşürür; doğru miktar suyu ve toprağı korur")
+    st.markdown("Takvimle sulayan çiftçi havaya bakmaz. Uygulama toprağın su dengesini her gün hesaplar (FAO-56) ve "
+                "pompayı **bitkinin ihtiyacı kadar** çalıştırmayı önerir.")
+    su = results.load_water_balance()
+    ort = results.water_scenario_means(su)
+    cekilen = results.pumped_by_year(su)
+    tk, ak, fz = results.SCENARIO_CALENDAR, results.SCENARIO_SMART, results.SCENARIO_OVERWATERING
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Bitkinin susuz kaldığı gün", f"{ort.loc[ak, 'stres_gun']:.0f} gün",
+              f"takvimde {ort.loc[tk, 'stres_gun']:.0f} gün", delta_color="off")
+    m2.metric("Kök altına sızıp giden su", f"{ort.loc[ak, 'derine_kayip_mm']:.0f} mm",
+              f"-%{100 * (1 - ort.loc[ak, 'derine_kayip_mm'] / ort.loc[tk, 'derine_kayip_mm']):.0f} (takvimde "
+              f"{ort.loc[tk, 'derine_kayip_mm']:.0f} mm)", delta_color="inverse")
+    m3.metric("Yağışlı sezonda kuyudan çekilen su", f"-%{results.wet_year_saving_pct(cekilen):.1f}",
+              "kuru sezonda fark yok", delta_color="off")
+    m4.metric("%20 fazla sulayan çiftçiye göre", f"-%{100 * (1 - ort.loc[ak, 'cekilen_m3_ha'] / ort.loc[fz, 'cekilen_m3_ha']):.0f} su",
+              "varsayım: alışkanlıkla fazla sulama", delta_color="off")
+
+    f4 = go.Figure()
+    for ad, renk in [(fz, KIRMIZI), (tk, GRI), (ak, YESIL)]:
+        f4.add_trace(go.Bar(x=cekilen.index.astype(str), y=cekilen[ad], name=ad, marker_color=renk,
+                            hovertemplate="%{x} · " + ad + ": %{y:,.0f} m³/ha<extra></extra>"))
+    f4.add_trace(go.Scatter(x=cekilen.index.astype(str), y=cekilen["yagis_mm"], name="Sezon yağışı (mm)", yaxis="y2",
+                            mode="lines+markers", line=dict(color=MAVI, width=3)))
+    f4.update_layout(title="Kuyudan çekilen su (hektar başına, şeker pancarı, Konya) · yağışlı yıllarda akıllı sulama daha az çeker",
+                     height=400, barmode="group", plot_bgcolor="white", margin=dict(l=10, r=10, t=50, b=10),
+                     yaxis=dict(title="m³/ha", range=[8000, 13500], gridcolor="#eee"),
+                     yaxis2=dict(title="Yağış (mm)", overlaying="y", side="right", showgrid=False, range=[0, 260]),
+                     legend=dict(orientation="h", y=1.12))
+    st.plotly_chart(f4, width="stretch")
+
+    c1, c2 = st.columns(2)
+    c1.success("**Ne kazandırır?**\n\n"
+               f"- Bitki susuz kalmaz: takvimde sezonda ortalama {ort.loc[tk, 'stres_gun']:.0f} stres günü, akıllı sulamada "
+               f"{ort.loc[ak, 'stres_gun']:.0f}.\n"
+               f"- Kök bölgesinin altına sızan su %{100 * (1 - ort.loc[ak, 'derine_kayip_mm'] / ort.loc[tk, 'derine_kayip_mm']):.0f} "
+               "azalır; bu su gübreyi de yeraltına taşır.\n"
+               f"- Yağış alan sezonlarda kuyudan ortalama %{results.wet_year_saving_pct(cekilen):.1f} daha az su çekilir, "
+               "çünkü sistem yağmuru hesaba katar.")
+    c2.warning("**Ne iddia etmiyoruz?**\n\n"
+               "- Kuru sezonda, zaten ihtiyacı kadar sulayan çiftçide çekilen su azalmaz.\n"
+               "- \"%20 fazla sulama\" bir varsayımdır; gerçek oran tarlada sayaçla ölçülmelidir.\n"
+               "- Saat kaydırmak tek başına su tasarrufu sağlamaz. Yeraltı suyunu koruyan şey çekilen miktarın "
+               "ölçülmesi ve sınırlanmasıdır; uygulama bunun ölçüm ve planlama aracıdır.")
+    st.markdown('<p class="uyari">Model: FAO-56 günlük toprak su dengesi, 2020–' + str(int(cekilen.index.max())) +
+                ' sezonları, Open-Meteo hava verisi (Konya). Varsayımlar: şeker pancarı Kc 0,35/1,20/0,70; '
+                'killi-tınlı toprak; yağmurlama verimi %75. Tarla ölçümüyle doğrulanmadı.</p>', unsafe_allow_html=True)
+
+# ---------------------------------------------------------------- sezon öncesi tahmin
+with tab_tahmin:
+    st.subheader("🔮 Sezon başlamadan: gelecek sezonun ucuz saatleri tahmin edilebilir mi?")
+    st.markdown("Günlük planda tahmine gerek yok. Ama tarife, havuz ve pompa yatırımı ya da kooperatif sırası gibi kararlar "
+                "sezon başında verilir. Model, önceki yılların fiyatlarından **bir sonraki sezonun saat profilini** tahmin eder.")
+    th = results.load_yearly_forecast()
+    sy = int(th.index.max())
+    model, naif, kahin = th.loc[sy, "tasarruf_lgbm_dogrusal"], th.loc[sy, "tasarruf_naif"], th.loc[sy, "tasarruf_kahin"]
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric(f"{sy}: bir yıl önceden tahminle", f"%{model:.1f}", "tasarruf (model)", delta_color="off")
+    m2.metric(f"{sy}: fiyat bilinerek (günlük plan)", f"%{kahin:.1f}", "ulaşılabilecek en iyi", delta_color="off")
+    m3.metric("Yakalanan pay", f"%{100 * model / kahin:.0f}", f"{int(th.index.min())}'de %{100 * th['tasarruf_lgbm_dogrusal'].iloc[0] / th['tasarruf_kahin'].iloc[0]:.0f}", delta_color="off")
+    m4.metric("Basit kurala fark", f"{model - naif:+.1f} puan", "\"geçen yılın profili\"ne göre", delta_color="off")
+
+    f5 = go.Figure()
+    for sutun, ad, renk in [("tasarruf_naif", "Geçen yılın profili (basit kural)", GRI),
+                            ("tasarruf_lgbm_dogrusal", "Model (doğrusal ağaçlı LightGBM)", TURUNCU),
+                            ("tasarruf_kahin", "Günlük plan (fiyat biliniyor)", YESIL)]:
+        f5.add_trace(go.Bar(x=th.index.astype(str), y=th[sutun], name=ad, marker_color=renk,
+                            text=[f"%{v:.0f}" for v in th[sutun]], textposition="outside"))
+    f5.update_layout(title="Gece pompalamaya göre sezon tasarrufu · her yıl yalnız önceki yılların verisiyle tahmin edildi",
+                     height=400, barmode="group", plot_bgcolor="white", yaxis_title="%", margin=dict(l=10, r=10, t=50, b=10),
+                     legend=dict(orientation="h", y=1.12))
+    f5.update_yaxes(gridcolor="#eee")
+    st.plotly_chart(f5, width="stretch")
+    st.markdown(f'<p class="uyari">{sy}, model seçildikten sonra eklenen ve hiç görülmemiş ilk sezondur (gerçek sınav yılı). '
+                f'Model basit kuralı {model - naif:+.1f} puanla geçti: fark küçük, bu yüzden model günlük planda değil yalnız '
+                f'sezon öncesi kararlarda kullanılıyor. Eğitim: genişleyen pencere, test yılından veri yok.</p>',
+                unsafe_allow_html=True)
+
 # ---------------------------------------------------------------- yöntem
 with tab_yontem:
     st.subheader("Nasıl çalışıyor?")
+    y_ref, _ = sezon_tasarrufu(75.0, 10, tuple(GECE))
+    h_ref = havuz_egrisi(750.0, son_sezon, tuple(GECE), 10).set_index("Günlük çalışma (saat)")["Tasarruf %"]
     st.markdown(f"""
 1. **EPİAŞ yarının 24 saatlik elektrik fiyatını (PTF) bugün öğleden sonra açıklar.** Tahmine gerek yoktur.
 2. Uygulama pompanın günlük çalışma ihtiyacını alır ve seçilen moda göre **en ucuz saatleri** seçer:
@@ -354,14 +494,22 @@ with tab_yontem:
    - **④ Kooperatif:** tüm pompalar trafo sınırını aşmadan en ucuz saatlere sırayla dağıtılır.
 3. Maliyet = seçilen saatlerin PTF'si × pompa gücü. Alışkanlıkla karşılaştırılır.
 
-**Bulgular (gerçek EPİAŞ verisi, 75 kW, günde 10 saat, gece pompalamaya göre):** tasarruf 2021'de %6, 2025'te %30.
-Havuzla 6 saate inildiğinde 2025'te %39.
+4. **Su ve toprak:** FAO-56 toprak su dengesiyle bitkinin günlük ihtiyacı hesaplanır; pompa ihtiyaç kadar çalıştırılır.
+5. **Çiftçi mesajı:** günlük plan kısa bir mesaja çevrilir (yapay zekâ ya da hazır şablon).
+
+**Bulgular (gerçek EPİAŞ verisi, 75 kW, günde 10 saat, gece pompalamaya göre):** tasarruf 2021'de
+%{y_ref.loc[2021, 'Tasarruf %']:.0f}, 2025'te %{y_ref.loc[2025, 'Tasarruf %']:.1f}, {son_sezon}'da
+%{y_ref.loc[son_sezon, 'Tasarruf %']:.1f}. Havuzla 6 saate inildiğinde {son_sezon}'da %{h_ref.loc[6]:.1f}.
+{son_sezon} baharında fiyatlar olağandışı düşüktü (sıfır fiyatlı saatler); oran bu yüzden yüksek.
 
 **Varsayımlar ve sınırlar**
 - Tasarruf yalnızca enerji bedeli (PTF) üzerinden; dağıtım bedeli ve vergiler saate göre değişmez.
 - ① ③ ④ modları PTF'ye endeksli sözleşme (serbest tüketici) varsayar.
 - GES profili, EPİAŞ lisanslı güneş üretiminin aylık ortalama şeklinden (performans oranı {GES_PERFORMANS}).
 - Pompa saat saat açılıp kapanabilir; seçilen saatlerin ardışık olması gerekmez.
+- Çiftçilerin çoğu bugün düzenlenmiş tarifededir; ① ③ ④ modlarındaki tasarruf, saatlik fiyata endeksli sözleşmeye
+  geçildiğinde geçerlidir. Sözleşme değiştirmenin toplam faturaya etkisi gerçek bir faturayla hesaplanmalıdır.
+- Su ve toprak sonuçları model çıktısıdır, tarla ölçümüyle doğrulanmadı.
 
 Veri: EPİAŞ Şeffaflık Platformu (PTF, gerçek zamanlı üretim), 2019 – {son_gun:%m.%Y}.
 """)
