@@ -1,0 +1,7 @@
+node_modules
+tests
+build-icons.js
+eslint.config.js
+.prettierrc
+.prettierignore
+package-lock.json
