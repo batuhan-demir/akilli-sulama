@@ -18,8 +18,9 @@ import pandas as pd
 import requests
 
 BURASI = Path(__file__).resolve().parent
-PTF_DIR = BURASI.parents[1] / "epias_bitirme" / "data" / "raw" / "epias" / "mcp"
-CIKTI = BURASI / "cikti"
+KOK = BURASI.parent
+PTF_DIR = KOK / "data" / "epias" / "mcp"
+CIKTI = KOK / "cikti"
 CIKTI.mkdir(exist_ok=True)
 
 # --- VARSAYIMLAR

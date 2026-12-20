@@ -24,8 +24,9 @@ import numpy as np
 import pandas as pd
 
 BURASI = Path(__file__).resolve().parent
-PTF_DIR = BURASI.parents[1] / "epias_bitirme" / "data" / "raw" / "epias" / "mcp"
-CIKTI = BURASI / "cikti"
+KOK = BURASI.parent
+PTF_DIR = KOK / "data" / "epias" / "mcp"
+CIKTI = KOK / "cikti"
 CIKTI.mkdir(exist_ok=True)
 SAAT_GUN = 10
 GECE = [22, 23, 0, 1, 2, 3, 4, 5, 6, 7]

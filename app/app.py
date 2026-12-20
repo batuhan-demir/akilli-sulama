@@ -13,8 +13,8 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-KOK = Path(__file__).resolve().parents[3]
-EPIAS = KOK / "epias_bitirme" / "data" / "raw" / "epias"
+KOK = Path(__file__).resolve().parents[1]
+EPIAS = KOK / "data" / "epias"
 GECE = [22, 23, 0, 1, 2, 3, 4, 5, 6, 7]
 ALISKANLIK = {"Gece 22:00–08:00": GECE, "Gündüz 08:00–18:00": list(range(8, 18)), "Akşam 14:00–24:00": list(range(14, 24))}
 UC_ZAMAN = {**{h: "Gece" for h in [22, 23, 0, 1, 2, 3, 4, 5]}, **{h: "Gündüz" for h in range(6, 17)},
