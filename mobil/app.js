@@ -241,7 +241,7 @@
     const bars = order
       .map((hour) => {
         const isOn = selected.has(hour);
-        const label = `${hourLabel(hour, tariffType, prices)}${isOn ? ", pompa çalışıyor" : ""}`;
+        const label = `${hourLabel(hour, tariffType, prices)}${isOn ? ", sulama saati" : ""}`;
         const delay = isOn ? revealIndex++ : 0;
 
         return `<button class="bar${isOn ? " on" : ""}" style="--h:${Math.round((rates[hour] / highest) * 100)}%;--i:${delay}"
@@ -252,14 +252,14 @@
     const rows = order
       .map(
         (hour) =>
-          `<li>${hourLabel(hour, tariffType, prices)}${selected.has(hour) ? ", pompa çalışıyor" : ""}</li>`,
+          `<li>${hourLabel(hour, tariffType, prices)}${selected.has(hour) ? ", sulama saati" : ""}</li>`,
       )
       .join("");
 
     return `<div class="chart">
-      <div class="hours${reveal ? " reveal" : ""}" role="group" aria-label="Saatlik elektrik fiyatı ve pompa saatleri">${bars}</div>
+      <div class="hours${reveal ? " reveal" : ""}" role="group" aria-label="Saatlik elektrik fiyatı ve sulama saatleri">${bars}</div>
       <div class="hours-axis" aria-hidden="true"><span>12:00</span><span>18:00</span><span>00:00</span><span>06:00</span></div>
-      <p class="hours-readout" id="readout">Renkli sütunlar pompanın çalışacağı saatler. Sütuna dokunun.</p>
+      <p class="hours-readout" id="readout">Renkli sütunlar sulama saatleri. Sütuna dokunun.</p>
       <ul class="sr-only">${rows}</ul></div>`;
   }
 
@@ -297,12 +297,12 @@
     return `
       <main class="screen welcome">
         <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>
-        <h1>Pompanız hangi saatte çalışsın, biz söyleyelim.</h1>
+        <h1>Ne zaman sulayacağınızı biz söyleyelim.</h1>
         <p class="lead">EPİAŞ yarının saatlik elektrik fiyatını (PTF) bugünden açıklar. En ucuz saatleri seçer, size tek mesajla bildiririz.</p>
-        <div class="shann-row"><img class="shann breathing" src="maskot/shann-merhaba.webp" alt="" /><p class="shann-says">Merhaba, ben Shann. Pompanızın en ucuz saatlerini ben bulurum.</p></div>
+        <div class="shann-row"><img class="shann breathing" src="maskot/shann-merhaba.webp" alt="" /><p class="shann-says">Merhaba, ben Shann. Sulamanın en ucuz saatlerini ben bulurum.</p></div>
         <section class="card">
           ${hourStrip(hours, "ptf", prices, true)}
-          <p class="demo-line">Yarın pompa: ${logic.rangesText(hours)}</p>
+          <p class="demo-line">Yarın sulama: ${logic.rangesText(hours)}</p>
           <p class="note">${logic.formatDay(DEFAULT_DAY)} PTF'si, en ucuz 10 saat.</p>
         </section>
         <div class="spacer"></div>
@@ -417,7 +417,7 @@
     }
 
     return `
-      <h1>Pompayı şimdi ne zaman çalıştırıyorsunuz?</h1>
+      <h1>Şimdi ne zaman suluyorsunuz?</h1>
       ${optionCard("habit", "night", "Gece", "22:00'den sonra", farm.habit)}
       ${optionCard("habit", "day", "Gündüz", "08:00'den sonra", farm.habit)}
       ${optionCard("habit", "evening", "Akşam", "14:00'ten sonra", farm.habit)}
@@ -466,7 +466,7 @@
 
     return `
       <section class="hero">
-        <p class="statement">Pompayı ${nowrapRanges(plan.hours)} arasında çalıştırın.</p>
+        <p class="statement">${nowrapRanges(plan.hours)} arasında sulayın.</p>
         <p>${detail}</p>
       </section>`;
   }
@@ -674,7 +674,7 @@
             <div><strong>${percent(backtest.knownPrice)}</strong><span>fiyat bilinerek</span></div>
             <div><strong>${percent(backtest.lastYearRule)}</strong><span>geçen yılın profili</span></div>
           </div>
-          <p class="note">PTF sözleşmesinde gece pompalamaya göre ${data.season} tasarrufu. Model (LightGBM) yalnız önceki yılların verisiyle eğitildi; basit kuralı az farkla geçiyor.</p>
+          <p class="note">PTF sözleşmesinde gece sulamaya göre ${data.season} tasarrufu. Model (LightGBM) yalnız önceki yılların verisiyle eğitildi; basit kuralı az farkla geçiyor.</p>
         </section>
         <button class="link-row" data-action="sheet" data-sheet="coop">${icon("users-three")}<span><strong>Kooperatif sırası</strong><small>Çok pompayı trafo sınırına göre sıraya koyar</small></span>${icon("caret-right")}</button>
         <button class="link-row" data-action="sheet" data-sheet="method">${icon("info")}<span><strong>Nasıl hesapladık</strong><small>Kaynaklar ve sınırlar</small></span>${icon("caret-right")}</button>
@@ -740,8 +740,8 @@
         </header>
         <section class="land-hero">
           <div class="land-copy">
-            <h1>Pompanın <em>asistanı.</em></h1>
-            <p class="lead">Noria elektriğin en ucuz saatlerini ve tarlanın su ihtiyacını hesaplar; pompayı ne zaman çalıştıracağınızı tek mesajla söyler.</p>
+            <h1>Sulamanın <em>asistanı.</em></h1>
+            <p class="lead">Noria elektriğin en ucuz saatlerini ve tarlanın su ihtiyacını hesaplar; ne zaman sulayacağınızı tek mesajla söyler.</p>
             <div class="land-actions">
               <button class="button" data-action="start">Başlayalım</button>
               <button class="button quiet" data-action="sheet" data-sheet="method">Nasıl hesapladık</button>
@@ -751,7 +751,7 @@
             <div class="land-shann"><img class="breathing shann" src="maskot/shann-merhaba.webp" alt="" /><p class="bubble-says">Merhaba, ben Shann.</p></div>
             <div class="land-card">
               <p class="note">${logic.formatDay(DEFAULT_DAY)}, EPİAŞ'ın açıkladığı PTF</p>
-              <p class="statement">Pompa <em>${nowrapRanges(hours)}</em> arasında çalışsın.</p>
+              <p class="statement"><em>${nowrapRanges(hours)}</em> arasında sulayın.</p>
               ${hourStrip(hours, "ptf", prices, true)}
             </div>
           </div>
@@ -761,6 +761,33 @@
           ${figure(`Sezonda EPDK tek zamanlı ${logic.formatLira(cost.single)} yerine üç zamanlı gece`, logic.formatLira(cost.nightFirst))}
           ${figure("Modelin tuttuğu ucuz saat, 2026 sezonu ortalaması", `10 saatte ${overlap.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`)}
         </section>
+      </div>`;
+  }
+
+  function deskAuth(inner) {
+    const lines = {
+      phone: ["merhaba", "Önce sizi tanıyalım."],
+      code: ["isaret", `Gösterim kodu ${DEMO_CODE}.`],
+      questions: [
+        ["merhaba", "Size nasıl hitap edeyim?"],
+        ["dusunuyor", "Pompanızı tanıyayım."],
+        ["dusunuyor", "Hesap tarifenize göre değişir."],
+        ["sevincli", "Son soru, sonra planınız hazır."],
+      ][state.step] || ["merhaba", ""],
+    };
+    const [pose, line] = lines[state.screen];
+
+    return `
+      <div class="auth">
+        <aside class="auth-side">
+          <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>
+          <div class="auth-pitch">
+            <h2>Sulamanın <em>asistanı.</em></h2>
+            <p>Elektriğin en ucuz saatlerini ve tarlanın su ihtiyacını hesaplar; ne zaman sulayacağınızı söyler.</p>
+          </div>
+          <div class="auth-shann"><img class="shann breathing" src="maskot/shann-${pose}.webp" alt="" /><p class="bubble-says">${line}</p></div>
+        </aside>
+        <div class="auth-main">${inner}</div>
       </div>`;
   }
 
@@ -780,7 +807,7 @@
       farm.tariffType === "ptf" ? whole(highest * share * 1000) : decimal(highest * share);
     const bars = order
       .map((hour) => {
-        const label = `${hourLabel(hour, farm.tariffType, plan.prices)}${planned.has(hour) ? ", pompa çalışıyor" : ""}`;
+        const label = `${hourLabel(hour, farm.tariffType, plan.prices)}${planned.has(hour) ? ", sulama saati" : ""}`;
 
         return `<button class="dbar${planned.has(hour) ? " on" : ""}" style="--h:${Math.round((rates[hour] / highest) * 100)}%"
           data-action="readout" data-label="${label}" aria-label="${label}"></button>`;
@@ -794,15 +821,15 @@
 
     return `
       <section class="desk-block">
-        <h2 class="desk-title">Saatlik fiyat ve pompa saatleri <small>${unit}</small></h2>
-        <div class="dchart" role="group" aria-label="Saatlik elektrik fiyatı ve pompa saatleri">
+        <h2 class="desk-title">Saatlik fiyat ve sulama saatleri <small>${unit}</small></h2>
+        <div class="dchart" role="group" aria-label="Saatlik elektrik fiyatı ve sulama saatleri">
           <div class="dchart-y" aria-hidden="true"><span>${scale(1)}</span><span>${scale(0.5)}</span><span>0</span></div>
           <div class="dchart-bars">${bars}</div>
           <span class="dchart-label">Saat</span><div class="dchart-row marks" aria-hidden="true">${hourMarks}</div>
           <span class="dchart-label">Plan</span><div class="dchart-row" aria-hidden="true">${cells(planned, "on")}</div>
           <span class="dchart-label">Şimdi</span><div class="dchart-row" aria-hidden="true">${cells(current, "now")}</div>
         </div>
-        <p class="hours-readout" id="readout">Renkli sütunlar ve "Plan" satırı pompanın çalışacağı saatler; "Şimdi" satırı bugünkü alışkanlığınız. Sütuna tıklayın.</p>
+        <p class="hours-readout" id="readout">Renkli sütunlar ve "Plan" satırı önerilen sulama saatleri; "Şimdi" satırı bugünkü alışkanlığınız. Sütuna tıklayın.</p>
       </section>`;
   }
 
@@ -844,7 +871,7 @@
       <section class="desk-block">
         <h2 class="desk-title">Önümüzdeki günler</h2>
         <table class="dtable">
-          <thead><tr><th>Gün</th><th>Fiyat kaynağı</th><th>Pompa saatleri</th><th>İsabet</th><th>Tarla</th></tr></thead>
+          <thead><tr><th>Gün</th><th>Fiyat kaynağı</th><th>Sulama saatleri</th><th>İsabet</th><th>Tarla</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
         <p class="note">${
@@ -862,7 +889,7 @@
     const single = farm.tariffType === "single";
     const statement = single
       ? "Tek zamanlı tarifede saat fark etmiyor."
-      : `Pompa <em>${nowrapRanges(plan.hours)}</em> arasında çalışsın.`;
+      : `<em>${nowrapRanges(plan.hours)}</em> arasında sulayın.`;
     const figures = single
       ? [
           figure("Günlük elektrik", logic.formatLira(plan.planCost)),
@@ -980,7 +1007,7 @@
               ${figure("Fiyat bilinerek", percent(backtest.knownPrice))}
               ${figure("Geçen yılın profili", percent(backtest.lastYearRule))}
             </div>
-            <p class="note">PTF sözleşmesinde gece pompalamaya göre sezon tasarrufu. Model yalnız önceki yılların verisiyle eğitildi; basit kuralı az farkla geçiyor.</p>
+            <p class="note">PTF sözleşmesinde gece sulamaya göre sezon tasarrufu. Model yalnız önceki yılların verisiyle eğitildi; basit kuralı az farkla geçiyor.</p>
           </section>
         </div>
         <aside class="desk-col">
@@ -1103,8 +1130,11 @@
   };
 
   function render() {
-    const desk = isDesk() ? { welcome: deskWelcome, plan: deskPlan, season: deskSeason }[state.screen] : null;
-    const screen = desk || SCREENS[state.screen] || welcomeScreen;
+    const wide = isDesk();
+    const desk = wide ? { welcome: deskWelcome, plan: deskPlan, season: deskSeason }[state.screen] : null;
+    const base = desk || SCREENS[state.screen] || welcomeScreen;
+    const screen =
+      wide && ["phone", "code", "questions"].includes(state.screen) ? () => deskAuth(base()) : base;
 
     applyTheme();
     root.innerHTML = screen() + sheet() + toast();
@@ -1343,8 +1373,23 @@
   });
 
   root.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.target.id === "question") {
+    if (event.key !== "Enter") {
+      return;
+    }
+
+    if (event.target.id === "question") {
       ask(state.draft.question);
+
+      return;
+    }
+
+    // Giriş ve ad alanlarında Enter, ekranın ana düğmesine basar.
+    const primary = { phone: "sendCode", code: "verifyCode", name: "next" }[event.target.id];
+    const button = primary ? root.querySelector(`[data-action="${primary}"]`) : null;
+
+    if (button) {
+      event.preventDefault();
+      button.click();
     }
   });
 

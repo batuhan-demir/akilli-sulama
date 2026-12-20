@@ -1744,3 +1744,94 @@ button {
     display: inline;
   }
 }
+
+/* ---------- giriş ve sorular (geniş ekran): solda tanıtım, sağda form */
+@media (min-width: 960px) {
+  :root:not([data-frame="phone"]) .auth {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+
+  :root:not([data-frame="phone"]) .auth-side {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 32px;
+    padding: 24px 64px 48px;
+    border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--accent) 7%, var(--paper));
+  }
+
+  :root:not([data-frame="phone"]) .auth-side .brand {
+    font-size: 20px;
+  }
+
+  :root:not([data-frame="phone"]) .auth-pitch h2 {
+    font-size: clamp(44px, 4.6vw, 68px);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 0.98;
+  }
+
+  :root:not([data-frame="phone"]) .auth-pitch h2 em {
+    font-style: normal;
+    color: var(--accent);
+  }
+
+  :root:not([data-frame="phone"]) .auth-pitch p {
+    margin-top: 18px;
+    max-width: 32ch;
+    font-size: 18px;
+    color: var(--ink-soft);
+  }
+
+  :root:not([data-frame="phone"]) .auth-shann {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+  }
+
+  :root:not([data-frame="phone"]) .auth-shann .shann {
+    width: 150px;
+  }
+
+  :root:not([data-frame="phone"]) .auth-shann .bubble-says {
+    margin-bottom: 78px;
+  }
+
+  :root:not([data-frame="phone"]) .auth-main {
+    display: grid;
+    place-items: center;
+    padding: 40px;
+    overflow-y: auto;
+  }
+
+  :root:not([data-frame="phone"]) .app:not(:has(.tabs)) .auth .auth-main .screen {
+    flex: none;
+    width: 100%;
+    max-width: 480px;
+    margin: 0;
+    padding: 36px;
+    gap: 18px;
+    overflow: visible;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 28px;
+  }
+
+  :root:not([data-frame="phone"]) .auth-main .brand,
+  :root:not([data-frame="phone"]) .auth-main .spacer {
+    display: none;
+  }
+
+  :root:not([data-frame="phone"]) .auth-main .footer-actions {
+    margin-top: 10px;
+  }
+}
+
+.auth-pitch,
+.auth-shann {
+  min-width: 0;
+}
