@@ -62,8 +62,8 @@ def sezon(h: pd.DataFrame, y: int) -> pd.DataFrame:
     return s
 
 
-def simule(s: pd.DataFrame, plan: pd.Series | None) -> dict:
-    """plan: gün -> net sulama (mm). None ise akıllı tetikleme."""
+def simule(s: pd.DataFrame, plan: pd.Series | None, gunluk: list | None = None) -> dict:
+    """plan: gün -> net sulama (mm). None ise akıllı tetikleme. gunluk verilirse her günün durumu eklenir."""
     dr = 0.0
     net_top = dp_top = stres = eta_top = 0.0
     for t, r in s.iterrows():
@@ -81,6 +81,9 @@ def simule(s: pd.DataFrame, plan: pd.Series | None) -> dict:
             dr = 0.0
         dr = min(dr, taw)
         stres += ks < 1.0
+        if gunluk is not None:
+            gunluk.append({"gun": t, "net_mm": net, "eksik_mm": dr, "esik_mm": TETIK * raw, "kapasite_mm": taw,
+                           "yagis_mm": r["yagis"], "tuketim_mm": eta})
         net_top += net
         eta_top += eta
     return {"net_mm": net_top, "cekilen_m3_ha": 10 * net_top / SULAMA_VERIM, "derine_kayip_mm": dp_top,
