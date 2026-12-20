@@ -1,6 +1,6 @@
-# Akıllı Sulama Pompası
+# Noria
 
-Sulama pompasına **doğru saati** ve **doğru miktarı** söyleyen karar destek paneli.
+Noria, sulama pompasına **doğru saati** ve **doğru miktarı** söyleyen karar destek paneli.
 Çiftçinin elektrik faturasını düşürür, bitkiyi susuz bırakmaz, kök bölgesinin altına boşa sızan suyu azaltır.
 
 KODROTA Hackathon 2026 · tema: Karasal Yaşam (SKA 15)
