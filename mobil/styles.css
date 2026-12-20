@@ -834,7 +834,7 @@ button {
 
 .forecast li {
   display: grid;
-  grid-template-columns: 84px 1fr auto;
+  grid-template-columns: 96px 1fr auto;
   gap: 8px;
   align-items: baseline;
   font-size: 15px;
@@ -947,4 +947,188 @@ button {
 
 .nowrap {
   white-space: nowrap;
+}
+
+/* ---------- sütunlar: telefonda görünmez, geniş ekranda iki sütun */
+.col {
+  display: contents;
+}
+
+.nav-brand,
+.nav-user {
+  display: none;
+}
+
+/* ---------- web paneli: geniş ekran */
+@media (min-width: 960px) {
+  :root:not([data-frame="phone"]) body {
+    background: var(--paper);
+  }
+
+  :root:not([data-frame="phone"]) .stage {
+    display: block;
+    padding: 0;
+  }
+
+  :root:not([data-frame="phone"]) .stage-note {
+    display: none;
+  }
+
+  :root:not([data-frame="phone"]) .phone {
+    width: 100%;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  :root:not([data-frame="phone"]) .app:has(.tabs) {
+    display: grid;
+    grid-template-columns: 248px 1fr;
+  }
+
+  :root:not([data-frame="phone"]) .tabs {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 28px 16px;
+    border-top: 0;
+    border-right: 1px solid var(--line);
+  }
+
+  :root:not([data-frame="phone"]) .nav-brand {
+    display: flex;
+    font-size: 20px;
+    padding: 0 12px 20px;
+  }
+
+  :root:not([data-frame="phone"]) .tab {
+    display: flex;
+    align-items: center;
+    justify-items: start;
+    gap: 12px;
+    min-height: 48px;
+    padding: 0 12px;
+    font-size: 16px;
+  }
+
+  :root:not([data-frame="phone"]) .tab[aria-current="page"] {
+    background: var(--paper);
+    border: 1px solid var(--line);
+  }
+
+  :root:not([data-frame="phone"]) .nav-user {
+    display: block;
+    margin-top: auto;
+    padding: 12px;
+    border-top: 1px solid var(--line);
+    font-weight: 600;
+  }
+
+  :root:not([data-frame="phone"]) .nav-user small {
+    color: var(--ink-soft);
+    font-weight: 400;
+    font-size: 13px;
+  }
+
+  :root:not([data-frame="phone"]) .screen.plan,
+  :root:not([data-frame="phone"]) .screen.season {
+    grid-column: 2;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-content: start;
+    column-gap: 24px;
+    row-gap: 20px;
+    padding: 36px 40px 48px;
+  }
+
+  :root:not([data-frame="phone"]) .screen.plan > :not(.col),
+  :root:not([data-frame="phone"]) .screen.season > :not(.col) {
+    grid-column: 1 / -1;
+    max-width: 720px;
+  }
+
+  :root:not([data-frame="phone"]) .col {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  :root:not([data-frame="phone"]) .greeting {
+    font-size: 36px;
+  }
+
+  :root:not([data-frame="phone"]) .season h1 {
+    font-size: 36px;
+  }
+
+  :root:not([data-frame="phone"]) .day-row {
+    width: 360px;
+  }
+
+  :root:not([data-frame="phone"]) .hero .statement {
+    font-size: 38px;
+  }
+
+  :root:not([data-frame="phone"]) .hours {
+    height: 168px;
+    gap: 4px;
+  }
+
+  /* Giriş ve sorular: ortada tek sütun */
+  :root:not([data-frame="phone"]) .app:not(:has(.tabs)) .screen {
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    padding-top: 56px;
+    padding-bottom: 40px;
+  }
+
+  :root:not([data-frame="phone"]) .welcome h1 {
+    font-size: 40px;
+  }
+
+  :root:not([data-frame="phone"]) .fab {
+    right: 32px;
+    bottom: 32px;
+  }
+
+  :root:not([data-frame="phone"]) .sheet-backdrop {
+    align-items: center;
+    justify-content: center;
+  }
+
+  :root:not([data-frame="phone"]) .sheet {
+    width: 520px;
+    max-height: 80%;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-l);
+  }
+
+  /* Yardımcı: sağ altta yüzen pencere */
+  :root:not([data-frame="phone"]) .sheet-backdrop:has(.sheet.tall) {
+    background: transparent;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 0 32px 32px;
+    pointer-events: none;
+  }
+
+  :root:not([data-frame="phone"]) .sheet.tall {
+    width: 420px;
+    height: min(640px, 84%);
+    max-height: none;
+    background: var(--surface);
+    border: 1px solid var(--ink);
+    pointer-events: auto;
+  }
+}
+
+@media (min-width: 960px) {
+  :root:not([data-frame="phone"]) .screen.plan > .greeting-row {
+    max-width: none;
+  }
 }

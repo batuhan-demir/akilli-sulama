@@ -78,6 +78,11 @@
       state.theme = params.get("theme");
     }
 
+    // Geniş ekranda sayfa web paneli olarak açılır; ?frame=phone telefon çerçevesini geri getirir.
+    if (params.get("frame") === "phone") {
+      document.documentElement.dataset.frame = "phone";
+    }
+
     if (params.has("tariff")) {
       state.farm.tariffType = params.get("tariff");
     }
@@ -270,12 +275,14 @@
         ? `<button class="fab" data-action="openAssistant" aria-label="Yardımcıyı aç">${icon("chat-circle-text")}</button>`
         : "";
 
-    return `${helper}<nav class="tabs" aria-label="Ana gezinme">${items
+    return `${helper}<nav class="tabs" aria-label="Ana gezinme"><p class="brand nav-brand"><img class="brand-mark" src="logo.svg" alt="" /> Sulama</p>${items
       .map(
         ([screen, iconName, label]) =>
           `<button class="tab" data-action="go" data-screen="${screen}" ${state.screen === screen ? 'aria-current="page"' : ""}>${icon(iconName)}${label}</button>`,
       )
-      .join("")}</nav>`;
+      .join(
+        "",
+      )}<p class="nav-user">${escapeHtml(state.user.name || "Misafir")}<br /><small>${TARIFF_NAMES[state.farm.tariffType]}</small></p></nav>`;
   }
 
   function errorLine() {
@@ -578,12 +585,16 @@
           <div class="day-label"><strong>${logic.formatDay(day.date)}</strong><span>gösterim günü</span></div>
           <button class="icon-button" data-action="day" data-step="1" aria-label="Sonraki gün" ${state.dayIndex === data.soil.length - 1 ? "disabled" : ""}>${icon("caret-right")}</button>
         </div>
-        ${heroBlock(plan)}
-        ${moneyCard(plan)}
-        <section class="card">${hourStrip(plan.hours, state.farm.tariffType, plan.prices, false)}</section>
-        ${forecastCard()}
-        ${soilCard(day)}
-        ${messageCard(plan, day)}
+        <div class="col">
+          ${heroBlock(plan)}
+          ${moneyCard(plan)}
+          <section class="card">${hourStrip(plan.hours, state.farm.tariffType, plan.prices, false)}</section>
+        </div>
+        <div class="col">
+          ${forecastCard()}
+          ${soilCard(day)}
+          ${messageCard(plan, day)}
+        </div>
       </main>
       ${tabs()}`;
   }
@@ -645,9 +656,12 @@
       <main class="screen season">
         <h1>Aynı su, sezonda kaça mal olur?</h1>
         <p class="note">${farm.pumpKw} kW pompa, günde ${farm.pumpHours} saat, ${data.seasonDays} gün. ${data.season} sezonu, yalnız enerji bedeli, vergiler hariç.</p>
+        <div class="col">
         <section class="card options">${rows}</section>
         <p class="takeaway">${seasonTakeaway(options, currentKey)}</p>
         ${pondNote}
+        </div>
+        <div class="col">
         <section class="card">
           <p class="card-title">${icon("info")} PTF sözleşmesi her yıl kazandırmıyor</p>
           <p>${previous.year} sezonunda en ucuz saatlerle PTF ${logic.formatLira(previous.marketSmartTl)}, EPDK gece tarifesi ${logic.formatLira(previous.regulatedNightTl)} tuttu (75 kW, 10 saat). Tedarikçi payı bu hesapta yok.</p>
@@ -663,6 +677,7 @@
         </section>
         <button class="link-row" data-action="sheet" data-sheet="coop">${icon("users-three")}<span><strong>Kooperatif sırası</strong><small>Çok pompayı trafo sınırına göre sıraya koyar</small></span>${icon("caret-right")}</button>
         <button class="link-row" data-action="sheet" data-sheet="method">${icon("info")}<span><strong>Nasıl hesapladık</strong><small>Kaynaklar ve sınırlar</small></span>${icon("caret-right")}</button>
+      </div>
       </main>
       ${tabs()}`;
   }

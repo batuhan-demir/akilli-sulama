@@ -80,7 +80,7 @@ ortam değişkenini tanımlayın. Tanımlı değilse panel hazır şablonu kulla
 | Parça | Klasör | Ne yapar |
 |---|---|---|
 | API | `backend/` | Express 5. Telefonla giriş, günlük plan, sezon hesabı, model tahmini, yardımcı |
-| Web prototipi | `mobil/` | Telefon çerçevesinde tıklanabilir arayüz; API ile aynı adresten açılır |
+| Web arayüzü | `mobil/` | Aynı ekranlar tarayıcıda: geniş ekranda kenar çubuklu web paneli, dar ekranda telefon görünümü (`?frame=phone` telefon çerçevesini gösterir); API ile aynı adresten açılır |
 | Flutter uygulaması | `flutter_app/` | Aynı ekranların Android uygulaması; her şeyi API'den alır |
 | Ortak hesap | `mobil/logic.js` | Plan ve tarife kuralları; API ve web prototipi aynı dosyayı kullanır |
 
@@ -111,6 +111,7 @@ Ekran açma, gün açma ya da ayar değiştirme önerilerini düğme olarak gös
 - Tanımlı değilse ya da çağrı başarısız olursa aynı hesaplardan hazır yanıt döner; cevabın altında hangisi olduğu yazar.
 - Karşılama mesajı kişiye özeldir: çiftçinin kendi sezon rakamından en büyük kaybı söyler.
 
+![Web paneli](docs/web/web-3-plan.png)
 ![Plan](docs/mobil/4-plan.png)
 ![Yardımcı](docs/mobil/5-yardimci.png)
 
