@@ -1132,3 +1132,7 @@ button {
     max-width: none;
   }
 }
+
+.composer .input {
+  min-width: 0;
+}
