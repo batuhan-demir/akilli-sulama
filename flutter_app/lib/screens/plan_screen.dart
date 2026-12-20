@@ -269,7 +269,7 @@ class _PlanScreenState extends State<PlanScreen> {
             HourStrip(
               hourly: plan.hourly,
               hint:
-                  'Renkli sütunlar pompanın çalışacağı saatler. '
+                  'Renkli sütunlar sulama saatleri. '
                   'Sütuna dokunun.',
             ),
           ],

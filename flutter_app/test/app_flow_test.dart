@@ -108,7 +108,7 @@ class _FakeServer {
           'tariffType': farm?['tariffType'],
           'tariffName': "PTF'ye endeksli sözleşme, 75 kW",
           'statement':
-              'Pompayı 06:00-14:00 ve 15:00-17:00 arasında çalıştırın.',
+              '06:00-14:00 ve 15:00-17:00 arasında sulayın.',
           'detail': '10 saat. Günün en ucuz saatleri.',
           'cta': 'season',
           'hours': [6, 7],
@@ -126,7 +126,7 @@ class _FakeServer {
             'note': 'Örnek parsel. Kendi tarlanız için sensör gerekir.',
           },
           'message':
-              '17 Temmuz Cuma: pompanızı 06:00-14:00 arasında çalıştırın.',
+              '17 Temmuz Cuma: sulamayı 06:00-14:00 arasında yapın.',
           'forecast': {
             'note': 'Fiyat açıklanmadan önce model tahmini.',
             'footnote': 'Sağdaki sayı: tutan saat / seçilen saat.',
@@ -385,7 +385,7 @@ void main() {
     final session = await _startApp(tester, server);
 
     expect(
-      find.text('Yarın pompa: 06:00-14:00 ve 15:00-17:00'),
+      find.text('Yarın sulama: 06:00-14:00 ve 15:00-17:00'),
       findsOneWidget,
     );
     await _shot(tester, '1-welcome');

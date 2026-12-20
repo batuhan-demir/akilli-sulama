@@ -34,7 +34,7 @@ const _titles = [
   'Size nasıl hitap edelim?',
   'Pompanız kaç kilovat?',
   'Hangi tarifedesiniz?',
-  'Pompayı şimdi ne zaman çalıştırıyorsunuz?',
+  'Şimdi ne zaman suluyorsunuz?',
 ];
 
 class QuestionsScreen extends StatefulWidget {

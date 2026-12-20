@@ -29,7 +29,7 @@ class WelcomeScreen extends StatelessWidget {
           ],
         ),
         Text(
-          'Pompanız hangi saatte çalışsın, biz söyleyelim.',
+          'Ne zaman sulayacağınızı biz söyleyelim.',
           style: serif(33),
         ),
         Text(
@@ -43,7 +43,7 @@ class WelcomeScreen extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Text(
-                'Merhaba, ben Shann. Pompanızın en ucuz saatlerini ben bulurum.',
+                'Merhaba, ben Shann. Sulamanın en ucuz saatlerini ben bulurum.',
                 style: serif(19),
               ),
             ),
@@ -53,7 +53,7 @@ class WelcomeScreen extends StatelessWidget {
           AppCard(
             children: [
               HourStrip(hourly: demo.hourly, reveal: true),
-              Text('Yarın pompa: ${demo.rangesText}', style: serif(22)),
+              Text('Yarın sulama: ${demo.rangesText}', style: serif(22)),
             ],
           ),
       ],

@@ -15,7 +15,7 @@ void main() {
         "nextDay": "2026-07-18",
         "tariffType": "ptf",
         "tariffName": "PTF'ye endeksli sözleşme, 75 kW",
-        "statement": "Pompayı 06:00-14:00 arasında çalıştırın.",
+        "statement": "06:00-14:00 arasında sulayın.",
         "detail": "",
         "cta": null,
         "planCost": 1392,
