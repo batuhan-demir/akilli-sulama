@@ -274,7 +274,7 @@
     ];
     const helper =
       state.apiOnline && state.user.token
-        ? `<button class="fab" data-action="openAssistant" aria-label="Yardımcıyı aç">${icon("chat-circle-text")}</button>`
+        ? `<button class="fab" data-action="openAssistant" aria-label="Shann'a sor"><img class="fab-face" src="maskot/shann-merhaba.webp" alt="" /></button>`
         : "";
 
     return `${helper}<nav class="tabs" aria-label="Ana gezinme"><p class="brand nav-brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>${items
@@ -301,6 +301,7 @@
         <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>
         <h1>Pompanız hangi saatte çalışsın, biz söyleyelim.</h1>
         <p class="lead">EPİAŞ yarının saatlik elektrik fiyatını (PTF) bugünden açıklar. En ucuz saatleri seçer, size tek mesajla bildiririz.</p>
+        <div class="shann-row"><img class="shann breathing" src="maskot/shann-merhaba.webp" alt="" /><p class="shann-says">Merhaba, ben Shann. Pompanızın en ucuz saatlerini ben bulurum.</p></div>
         <section class="card">
           ${hourStrip(hours, "ptf", prices, true)}
           <p class="demo-line">Yarın pompa: ${logic.rangesText(hours)}</p>
@@ -567,7 +568,7 @@
         <p class="card-title">${icon("moon-stars")} Size gidecek mesaj</p>
         <p class="message" id="message">${text}</p>
         <button class="button quiet" data-action="copy">${icon("copy")} Mesajı kopyala</button>
-        <p class="note">Hazır şablon. Sorularınız için sağ alttaki yardımcıyı kullanın.</p>
+        <p class="note">Hazır şablon. Sorularınız için sağ alttaki düğmeden Shann'a yazın.</p>
       </section>`;
   }
 
@@ -660,7 +661,7 @@
         <p class="note">${farm.pumpKw} kW pompa, günde ${farm.pumpHours} saat, ${data.seasonDays} gün. ${data.season} sezonu, yalnız enerji bedeli, vergiler hariç.</p>
         <div class="col">
         <section class="card options">${rows}</section>
-        <p class="takeaway">${seasonTakeaway(options, currentKey)}</p>
+        <div class="shann-row"><img class="shann" src="maskot/shann-isaret.webp" alt="" /><p class="takeaway">${seasonTakeaway(options, currentKey)}</p></div>
         ${pondNote}
         </div>
         <div class="col">
@@ -707,8 +708,8 @@
       .join("");
 
     return `
-      <h2>Yardımcı</h2>
-      <div class="chat" id="chat">${turns}${chat.waiting ? '<p class="note">Yazıyor...</p>' : ""}</div>
+      <div class="shann-head"><img class="shann small" src="maskot/shann-merhaba.webp" alt="" /><h2>Shann</h2></div>
+      <div class="chat" id="chat">${turns}${chat.waiting ? '<div class="shann-head"><img class="shann small" src="maskot/shann-dusunuyor.webp" alt="" /><p class="note">Yazıyor...</p></div>' : ""}</div>
       <div class="ask-row">${chips}</div>
       <div class="composer">
         <input class="input" id="question" type="text" maxlength="500" placeholder="Sorunuzu yazın" data-draft="question"
@@ -864,7 +865,7 @@
       state.chat.suggestions = starters.suggestions;
       state.chat.loaded = true;
     } catch (error) {
-      addTurn("assistant", `Yardımcıya ulaşılamadı. ${error.message}`);
+      addTurn("assistant", `Shann'a ulaşılamadı. ${error.message}`);
     }
 
     render();

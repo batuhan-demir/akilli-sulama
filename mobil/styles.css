@@ -1136,3 +1136,61 @@ button {
 .composer .input {
   min-width: 0;
 }
+
+/* ---------- Shann (maskot) */
+.shann-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.shann {
+  width: 88px;
+  height: auto;
+  flex: none;
+}
+
+.shann.small {
+  width: 40px;
+}
+
+.shann-says {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.shann-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fab {
+  background: var(--surface);
+  border: 2px solid var(--accent);
+}
+
+.fab-face {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.shann.breathing {
+  animation: breathe 3s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.03, 0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shann.breathing {
+    animation: none;
+  }
+}

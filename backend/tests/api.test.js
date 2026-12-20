@@ -183,7 +183,7 @@ test("the assistant greets by name with an insight from the farmer's own figures
 
   const { body } = await call("GET", "/api/assistant/starters?date=2026-07-17");
 
-  assert.match(body.greeting, /^Merhaba Ahmet\. 17 Temmuz Cuma planınız hazır\./);
+  assert.match(body.greeting, /^Merhaba Ahmet, ben Shann\. 17 Temmuz Cuma planınız hazır\./);
   assert.match(body.greeting, /sezonda [\d.]+ TL fazla ödüyorsunuz/);
   assert.equal(body.suggestions.length, 3);
 });

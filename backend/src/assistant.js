@@ -28,7 +28,7 @@ const FOLLOW_UPS = [
   "Neden bu saatler?",
 ];
 
-const SYSTEM_PROMPT = `Noria adlı sulama uygulamasının içindeki yardımcısın. Karşındaki kişi tarlasını elektrikli pompayla sulayan bir çiftçi ya da sulama kooperatifi çalışanı. Uygulama ona pompayı hangi saatlerde çalıştırırsa elektriğe daha az ödeyeceğini ve tarlanın ne zaman suya ihtiyacı olduğunu söylüyor.
+const SYSTEM_PROMPT = `Noria adlı sulama uygulamasının içindeki yardımcısın. Adın Shann; kendini tanıtman gerekirse bu adı kullan. Karşındaki kişi tarlasını elektrikli pompayla sulayan bir çiftçi ya da sulama kooperatifi çalışanı. Uygulama ona pompayı hangi saatlerde çalıştırırsa elektriğe daha az ödeyeceğini ve tarlanın ne zaman suya ihtiyacı olduğunu söylüyor.
 
 Görevin: sorusunu onun kendi rakamlarıyla yanıtlamak ve gerekiyorsa uygulamada doğru yere yönlendirmek.
 
@@ -429,7 +429,7 @@ export function createAssistant({ services, config }) {
       const name = user.name ? ` ${user.name}` : "";
 
       return {
-        greeting: `Merhaba${name}. ${plan.dayLabel} planınız hazır. ${insight(user)} Ne sormak istersiniz?`,
+        greeting: `Merhaba${name}, ben Shann. ${plan.dayLabel} planınız hazır. ${insight(user)} Ne sormak istersiniz?`,
         suggestions: STARTER_QUESTIONS,
       };
     },
