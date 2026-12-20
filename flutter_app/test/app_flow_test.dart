@@ -64,7 +64,7 @@ class _FakeServer {
         return _json({
           'season': 2026,
           'defaultDay': '2026-07-17',
-          'pumpKwChoices': [37, 55, 75, 110],
+          'pumpKwChoices': [37, 55, 75, 90, 110],
           'pumpHourChoices': [6, 8, 10, 12],
           'demoCode': '123456',
           'demo': {
