@@ -37,6 +37,18 @@ class WelcomeScreen extends StatelessWidget {
           'En ucuz saatleri seçer, size tek mesajla bildiririz.',
           style: sans(17, color: palette.inkSoft),
         ),
+        Row(
+          children: [
+            Image.asset('assets/maskot/shann-merhaba.png', width: 88),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                'Merhaba, ben Shann. Pompanızın en ucuz saatlerini ben bulurum.',
+                style: serif(19),
+              ),
+            ),
+          ],
+        ),
         if (demo != null && demo.hourly.isNotEmpty)
           AppCard(
             children: [

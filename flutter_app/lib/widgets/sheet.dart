@@ -17,14 +17,19 @@ Future<T?> showAppSheet<T>(
 }
 
 class SheetHead extends StatelessWidget {
-  const SheetHead({super.key, required this.title});
+  const SheetHead({super.key, required this.title, this.avatar});
 
   final String title;
+  final String? avatar;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
+        if (avatar != null) ...[
+          Image.asset(avatar!, width: 40),
+          const SizedBox(width: 10),
+        ],
         Expanded(child: Text(title, style: serif(24))),
         SquareIconButton(
           icon: PhosphorIconsRegular.x,

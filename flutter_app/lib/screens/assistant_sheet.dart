@@ -227,7 +227,10 @@ class _AssistantSheetState extends State<AssistantSheet> {
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(gutter, 20, gutter, 12),
-              child: SheetHead(title: 'Yardımcı'),
+              child: SheetHead(
+                title: 'Shann',
+                avatar: 'assets/maskot/shann-merhaba.png',
+              ),
             ),
             if (_starting) const LinearProgressIndicator(minHeight: 2),
             Expanded(

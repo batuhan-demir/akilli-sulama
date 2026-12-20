@@ -55,20 +55,21 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           floatingActionButton: Semantics(
             button: true,
-            label: 'Yardımcı',
+            label: 'Shann',
             child: Material(
-              color: palette.accent,
-              shape: const CircleBorder(),
+              color: palette.surface,
+              shape: CircleBorder(
+                side: BorderSide(color: palette.accent, width: 2),
+              ),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: _openAssistant,
                 child: SizedBox(
                   width: 56,
                   height: 56,
-                  child: Icon(
-                    PhosphorIconsRegular.chatCircleText,
-                    size: 26,
-                    color: palette.onAccent,
+                  child: Padding(
+                    padding: const EdgeInsets.all(7),
+                    child: Image.asset('assets/maskot/shann-merhaba.png'),
                   ),
                 ),
               ),

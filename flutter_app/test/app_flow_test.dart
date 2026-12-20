@@ -322,7 +322,7 @@ void main() {
     await _startApp(tester, server, token: 'saved-token');
     expect(find.text('Merhaba, Ahmet'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Yardımcı'));
+    await tester.tap(find.bySemanticsLabel('Shann'));
     await tester.pumpAndSettle();
 
     await _ask(tester, 'Bilinmeyen');
@@ -331,7 +331,7 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 700);
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byType(TextField)).bottom, lessThan(844 - 350));
-    expect(tester.getRect(find.text('Yardımcı')).top, greaterThan(0));
+    expect(tester.getRect(find.text('Shann')).top, greaterThan(0));
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
 
@@ -344,7 +344,7 @@ void main() {
     await _ask(tester, 'Başka gün');
     await tester.tap(find.text("5 Temmuz'u aç"));
     await tester.pumpAndSettle();
-    expect(find.text('Yardımcı'), findsNothing);
+    expect(find.text('Shann'), findsNothing);
     expect(find.text('5 Temmuz Pazar'), findsOneWidget);
   });
 
@@ -460,7 +460,7 @@ void main() {
     expect(find.text('En ucuz'), findsOneWidget);
     await _shot(tester, '6-season');
 
-    await tester.tap(find.bySemanticsLabel('Yardımcı'));
+    await tester.tap(find.bySemanticsLabel('Shann'));
     await tester.pumpAndSettle();
     expect(
       find.text('Merhaba Ahmet. Planınızla ilgili sorabilirsiniz.'),
@@ -475,7 +475,7 @@ void main() {
 
     await tester.tap(find.text('Sezon hesabını aç'));
     await tester.pumpAndSettle();
-    expect(find.text('Yardımcı'), findsNothing);
+    expect(find.text('Shann'), findsNothing);
 
     await tester.tap(find.text('Plan'));
     await tester.pumpAndSettle();
