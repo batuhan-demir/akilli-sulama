@@ -328,7 +328,7 @@ with tab_plan:
             "ANTHROPIC_API_KEY ortam değişkeni tanımlanırsa mesaj yapay zekâyla, çiftçinin diliyle yazılır."))
 
     st.plotly_chart(fiyat_grafigi(fiyat, secili, "Saatlik elektrik fiyatı (PTF) · yeşil = pompa çalışıyor", ek_seri, ek_ad),
-                    width="stretch")
+                    width="stretch", config=GRAFIK_AYARI)
 
     if mod == MODLAR[3]:
         hm = go.Figure(go.Heatmap(z=atama, x=[f"{h:02d}" for h in range(24)], y=[f"Pompa {i + 1}" for i in range(n_pompa)],
@@ -504,7 +504,7 @@ with tab_su:
     with st.expander("Neden önemli? Yeraltı suyu ve toprak üzerine kaynaklı rakamlar", expanded=True):
         n1, n2, n3 = st.columns(3)
         n1.metric("Konya Kapalı Havzası'nda obruk", "739", "AFAD envanteri, Ağustos 2026", delta_color="off", delta_arrow="off")
-        n2.metric("Çumra–Karapınar yeraltı suyu", "1.075 hm³/yıl çekim", "yeniden dolum 619 hm³/yıl", delta_color="off", delta_arrow="off")
+        n2.metric("Çumra–Karapınar'da yıllık çekim", "1.075 hm³", "yeniden dolum 619 hm³", delta_color="off", delta_arrow="off")
         n3.metric("Burdur Gölü, 50 yılda", "-%45 alan", "210 km² → 116 km², seviye -20 m", delta_color="off", delta_arrow="off")
         st.caption("Kaynaklar: AFAD obruk envanteri (basın, 11.8.2026) · Tarım ve Orman Bakanlığı SYGM, Konya Havzası Yeraltı Suyu "
                    "Tedbirler Programı Özeti · Prof. Dr. E. Koşun, Akdeniz Üniversitesi (DHA, 21.10.2025; DSİ ve uydu verisi). "
