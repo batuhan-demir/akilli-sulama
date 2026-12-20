@@ -1,8 +1,7 @@
 import crypto from "node:crypto";
-import { createRequire } from "node:module";
 
 // Plan ve tarife kuralları tek yerde durur: mobil prototip de aynı dosyayı kullanır.
-const logic = createRequire(import.meta.url)("../../mobil/logic.js");
+import logic from "../../mobil/logic.js";
 
 const DEFAULT_FARM = { pumpKw: 75, pumpHours: 10, tariffType: "single", habit: "night" };
 const PUMP_KW_CHOICES = [37, 55, 75, 110];

@@ -4,7 +4,7 @@ const js = require("@eslint/js");
 const globals = require("globals");
 
 module.exports = [
-  { ignores: ["node_modules/**", "data.js", "icons.js"] },
+  { ignores: ["node_modules/**", "data.js", "icons.js", "api/index.js"] },
   js.configs.recommended,
   {
     languageOptions: {
