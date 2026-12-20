@@ -13,25 +13,25 @@ class Palette extends ThemeExtension<Palette> {
   });
 
   static const light = Palette(
-    paper: Color(0xFFF1F3EE),
-    surface: Color(0xFFFBFCF9),
-    ink: Color(0xFF17201B),
-    inkSoft: Color(0xFF55635A),
-    line: Color(0xFFD3DAD0),
-    accent: Color(0xFF1D6A49),
-    onAccent: Color(0xFFF7FAF5),
-    barRest: Color(0xFFC5CDC3),
+    paper: Color(0xFFF3F5F2),
+    surface: Color(0xFFFFFFFF),
+    ink: Color(0xFF0C1411),
+    inkSoft: Color(0xFF55625C),
+    line: Color(0xFFD7DED8),
+    accent: Color(0xFF0E7A52),
+    onAccent: Color(0xFFF3FBF7),
+    barRest: Color(0xFFC6CFC9),
   );
 
   static const dark = Palette(
-    paper: Color(0xFF0F1518),
-    surface: Color(0xFF182125),
-    ink: Color(0xFFEDF1EC),
-    inkSoft: Color(0xFFA0B0A8),
-    line: Color(0xFF2C393E),
-    accent: Color(0xFFE2A84B),
-    onAccent: Color(0xFF1A1408),
-    barRest: Color(0xFF3A4A51),
+    paper: Color(0xFF0A0F13),
+    surface: Color(0xFF121A20),
+    ink: Color(0xFFF1F5F3),
+    inkSoft: Color(0xFF93A29E),
+    line: Color(0xFF22303A),
+    accent: Color(0xFF35D39A),
+    onAccent: Color(0xFF04170F),
+    barRest: Color(0xFF2A3A44),
   );
 
   final Color paper;
@@ -86,8 +86,8 @@ TextStyle serif(double size, {Color? color, double height = 1.15}) {
   return TextStyle(
     fontFamily: 'Commissioner',
     fontSize: size,
-    fontWeight: FontWeight.w600,
-    fontVariations: const [FontVariation('wght', 600)],
+    fontWeight: FontWeight.w800,
+    fontVariations: const [FontVariation('wght', 800)],
     color: color,
     height: height,
     letterSpacing: -0.2,

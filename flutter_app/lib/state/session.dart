@@ -19,7 +19,7 @@ class Session extends ChangeNotifier {
   final SharedPreferences _prefs;
 
   Stage stage = Stage.loading;
-  ThemeMode themeMode = ThemeMode.system;
+  ThemeMode themeMode = ThemeMode.dark;
   Meta? meta;
   User? user;
   String? startError;
@@ -123,7 +123,7 @@ class Session extends ChangeNotifier {
   static ThemeMode _readThemeMode(String? name) {
     return ThemeMode.values.firstWhere(
       (mode) => mode.name == name,
-      orElse: () => ThemeMode.system,
+      orElse: () => ThemeMode.dark,
     );
   }
 }
