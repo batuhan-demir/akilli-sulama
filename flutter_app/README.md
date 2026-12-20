@@ -1,4 +1,4 @@
-# Sulama (Flutter)
+# Noria (Flutter)
 
 Pompa saat planı uygulaması. Hesap yapmaz; her şeyi `backend/` içindeki REST API'den alır.
 

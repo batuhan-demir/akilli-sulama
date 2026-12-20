@@ -1,4 +1,4 @@
-"""Akıllı Sulama Pompası: demo web paneli (Streamlit).
+"""Noria analiz paneli (Streamlit).
 
 Çalıştırma (depo kökünden):
     streamlit run app/app.py
@@ -34,7 +34,7 @@ MODLAR = ["① PTF'ye endeksli sözleşme", "② EPDK üç zamanlı tarife", "�
 MAVI, TURUNCU = "#3b78a8", "#d98a2b"
 GRAFIK_AYARI = {"displayModeBar": False}
 
-st.set_page_config(page_title="Akıllı Sulama Pompası", page_icon="💧", layout="wide")
+st.set_page_config(page_title="Noria analiz paneli", page_icon="💧", layout="wide")
 st.markdown("""
 <style>
 .block-container {padding-top: 1.6rem; max-width: 1250px;}
@@ -183,7 +183,7 @@ aliskanlik = ALISKANLIK[aliskanlik_ad]
 fiyat = gun_fiyati(s_all, plan_gunu)
 
 # ---------------------------------------------------------------- başlık
-st.title("💧 Akıllı Sulama Pompası")
+st.title("💧 Noria: analiz paneli")
 st.markdown("**Yarının elektrik fiyatı bugünden belli. Pompanı en ucuz saatlerde çalıştır, havuzunu su bataryası yap, "
             "toprağa ihtiyacı kadar su ver.**")
 

@@ -21,7 +21,7 @@ class SulamaApp extends StatelessWidget {
       listenable: session,
       builder: (context, _) {
         return MaterialApp(
-          title: 'Sulama',
+          title: 'Noria',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(Palette.light, Brightness.light),
           darkTheme: buildTheme(Palette.dark, Brightness.dark),

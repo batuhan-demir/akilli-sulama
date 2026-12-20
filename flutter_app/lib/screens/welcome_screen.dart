@@ -25,7 +25,7 @@ class WelcomeScreen extends StatelessWidget {
           children: [
             Icon(PhosphorIconsRegular.drop, size: 22, color: palette.accent),
             const SizedBox(width: 8),
-            Text('Sulama', style: sans(16, weight: 600, color: palette.accent)),
+            Text('Noria', style: sans(16, weight: 600, color: palette.accent)),
           ],
         ),
         Text(
