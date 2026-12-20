@@ -48,3 +48,10 @@ def dry_year_saving_pct(pumped: pd.DataFrame) -> float:
 def load_yearly_forecast() -> pd.DataFrame:
     """Backtest of the season-ahead price-profile model, one row per test year."""
     return pd.read_csv(OUTPUT_DIR / "yillik_tahmin_v2_sonuc.csv").set_index("test_yili")
+
+
+def net_aquifer_draw(detail: pd.DataFrame) -> pd.Series:
+    """Mean pumped water minus deep percolation (which returns to the aquifer), m3 per hectare."""
+    net = detail["cekilen_m3_ha"] - 10 * detail["derine_kayip_mm"]
+
+    return net.groupby(detail["senaryo"]).mean()

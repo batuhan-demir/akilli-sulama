@@ -125,7 +125,7 @@ def llm_message(plan: Plan) -> tuple[str | None, str | None]:
         return None, f"API hatası {error.status_code}"
     except anthropic.APIConnectionError:
         return None, "bağlantı kurulamadı"
-    except anthropic.AnthropicError as error:
+    except Exception as error:  # noqa: BLE001  paneli hiçbir API ya da SDK hatası çökertmemeli
         return None, type(error).__name__
 
     if response.stop_reason == "refusal":

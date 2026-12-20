@@ -24,3 +24,9 @@ def test_forecast_backtest_covers_the_holdout_season():
     assert forecast.index.max() == 2026
     assert forecast.loc[2026, "tasarruf_lgbm_dogrusal"] == pytest.approx(38.5, abs=0.1)
     assert (forecast["tasarruf_kahin"] >= forecast["tasarruf_lgbm_dogrusal"]).all()
+
+
+def test_net_aquifer_draw_is_not_lower_with_smart_irrigation():
+    net = results.net_aquifer_draw(results.load_water_balance())
+
+    assert net[results.SCENARIO_SMART] > net[results.SCENARIO_CALENDAR]

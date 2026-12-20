@@ -35,7 +35,8 @@ Yeraltı suyu elektrikli pompalarla çekiliyor. Pompanın ne zaman ve ne kadar �
 |---|---|---|
 | Üç zamanlı tarifede önce gece çalışma | Tek zamanlı tarifeye göre enerji bedelinde **%49** (2026: 295.814 → 152.298 TL) | Resmî tarife, 4 Nisan 2026 |
 | Havuzla bütün pompalamayı geceye sığdırma | Tek zamanlıya göre **%62** (113.425 TL) | Resmî tarife |
-| Saatlik fiyatlı sözleşmede en ucuz 10 saat | Aynı sözleşmede gece pompalamaya göre 2025'te **%30,5**, 2026'da **%42,0** | EPİAŞ fiyatları, 2019–2026 |
+| Saatlik fiyatlı sözleşmede en ucuz 10 saat | Aynı sözleşmede gece pompalamaya göre 2025'te 109.840 TL (**%30,5**), 2026'da 104.473 TL (**%42,0**) | EPİAŞ fiyatları, 2019–2026 |
+| Saatlik sözleşme, düzenlenmiş tarifeye karşı | 2026'da gece tarifesinden **%5 ucuz** (144.099 karşısında 152.298 TL); 2025'te **2,1 katı** (250.557 karşısında 118.539 TL) | EPİAŞ ve resmî tarife; 2025 tarifesi ikincil kaynaktan |
 | Saatlik sözleşme + havuz (6 saat) | 2025'te %39,1, 2026'da %51,1 | EPİAŞ fiyatları |
 | Akıllı sulama, bitki stresi | Sezonda 20 stres günü → 0 | Toprak su dengesi modeli, 2020–2026 |
 | Akıllı sulama, kök altına sızan su | 98 mm → 17 mm (**%83 az**) | Toprak su dengesi modeli |
@@ -59,7 +60,7 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 streamlit run app/app.py           # panel: http://localhost:8501
-pytest                             # 22 otomatik test
+pytest                             # 34 otomatik test
 ```
 
 Analizleri yeniden üretmek için (çıktılar `cikti/` klasörüne yazılır):

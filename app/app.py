@@ -217,7 +217,7 @@ with tab_plan:
         t_puant = c3.number_input("Puant (17–22)", key="t_puant", min_value=0.0, value=round(tariff.BAND_RATES["Puant"], 3), step=0.1, format="%.3f")
         st.caption(f"Varsayılan fiyatlar: {tariff.SOURCE}.")
         sira = {"Gece": 0, "Gündüz": 1, "Puant": 2}
-        secili = sorted(range(24), key=lambda h: (sira[UC_ZAMAN[h]], fiyat[h]))[:saat]
+        secili = sorted(range(24), key=lambda h: (sira[UC_ZAMAN[h]], (h - 22) % 24))[:saat]  # 22:00'den başlayan kesintisiz blok
         dilim_akilli = pd.Series([UC_ZAMAN[h] for h in secili]).value_counts()
         dilim_taban = pd.Series([UC_ZAMAN[h] for h in taban_saat]).value_counts()
         if None in (t_gece, t_gunduz, t_puant):
@@ -310,7 +310,7 @@ with tab_plan:
         saving_pct=None if akilli_tl is None or not taban_tl else 100 * (1 - akilli_tl / taban_tl),
         cheapest_hour=int(fiyat.idxmin()), most_expensive_hour=int(fiyat.idxmax()), pump_count=n_pompa if mod == MODLAR[3] else 1)
     with st.expander("📲 Çiftçiye gidecek mesaj", expanded=True):
-        mesaj_anahtari = (plan_gunu, mod, kw, saat, aliskanlik_ad)
+        mesaj_anahtari = (plan_gunu, mod, tuple(sorted(secili)), plan.saving_tl and round(plan.saving_tl), plan.pump_count)
         if st.session_state.get("mesaj_anahtari") != mesaj_anahtari:
             st.session_state.mesaj_anahtari = mesaj_anahtari
             st.session_state.mesaj = farmer_message.template_message(plan)
@@ -358,24 +358,35 @@ with tab_sezon:
                                         float(yil.loc[son, "Akıllı"]), havuz_tl, havuz_saat)
         dagitim_dahil = st.toggle("Dağıtım bedelini ekle (saate göre değişmez)", value=False)
         sutun = "toplam_tl" if dagitim_dahil else "enerji_tl"
-        tek = float(kars.loc[0, sutun])
+        tek = float(kars.loc[tariff.KEY_SINGLE, sutun])
         kars["fark"] = 100 * (1 - kars[sutun] / tek)
-        en_iyi_duz = kars[kars["grup"] == tariff.GROUP_REGULATED].iloc[-1]
-        gece_duz = kars[kars["senaryo"].str.startswith("Üç zamanlı · önce gece")].iloc[0]
-        piyasa = kars[kars["grup"] == tariff.GROUP_MARKET].iloc[0]
+        gece_duz, piyasa = kars.loc[tariff.KEY_NIGHT_FIRST], kars.loc[tariff.KEY_MARKET]
         m1, m2, m3 = st.columns(3)
-        m1.metric("Üç zamanlı tarife, önce gece", tl(gece_duz[sutun]), f"-%{gece_duz['fark']:.0f} tek zamanlıya göre", delta_color="inverse")
-        m2.metric("Havuzla tamamı gece", tl(en_iyi_duz[sutun]), f"-%{en_iyi_duz['fark']:.0f} tek zamanlıya göre", delta_color="inverse")
+        m1.metric("Üç zamanlı tarife, " + ("önce gece" if tariff.KEY_POND in kars.index else "tamamı gece"), tl(gece_duz[sutun]),
+                  f"-%{gece_duz['fark']:.0f} tek zamanlıya göre", delta_color="inverse")
+        if tariff.KEY_POND in kars.index:
+            havuz_duz = kars.loc[tariff.KEY_POND]
+            m2.metric("Havuzla tamamı gece", tl(havuz_duz[sutun]), f"-%{havuz_duz['fark']:.0f} tek zamanlıya göre", delta_color="inverse")
+        else:
+            m2.metric("Havuz gerekmiyor", f"{saat} saat", "pompalama gece dilimine sığıyor", delta_color="off", delta_arrow="off")
         m3.metric("Saatlik sözleşme, en ucuz saatler", tl(piyasa[sutun]), f"-%{piyasa['fark']:.0f} tek zamanlıya göre", delta_color="inverse")
         fk = go.Figure(go.Bar(
             y=kars["senaryo"], x=kars[sutun], orientation="h",
             marker_color=[MAVI if g == tariff.GROUP_REGULATED else YESIL for g in kars["grup"]],
-            text=[f"{tl(v)}" + ("" if i == 0 else f"  (-%{f:.0f})") for i, (v, f) in enumerate(zip(kars[sutun], kars["fark"]))],
+            text=[tl(v) + ("" if k == tariff.KEY_SINGLE else f"  (-%{f:.0f})") for k, v, f in zip(kars.index, kars[sutun], kars["fark"])],
             textposition="outside", cliponaxis=False, hovertemplate="%{y}: %{x:,.0f} TL<extra></extra>"))
         fk.update_layout(height=70 + 52 * len(kars), plot_bgcolor="white", margin=dict(l=10, r=150, t=10, b=10),
                          xaxis=dict(title="Sezon maliyeti (TL)" + (", enerji + dağıtım" if dagitim_dahil else ", yalnız enerji bedeli"),
                                     gridcolor="#eee"), yaxis=dict(autorange="reversed"))
         st.plotly_chart(fk, width="stretch", config=GRAFIK_AYARI)
+        onceki = tariff.PREVIOUS_SEASON
+        onceki_duz = tariff.previous_season_night_first_tl(kw * saat * sezon_gun_sayisi(s_all, onceki), saat)
+        onceki_piyasa = float(yil.loc[onceki, "Akıllı"])
+        st.warning(f"**Saatlik sözleşme her yıl kazandırmıyor.** {son} sezonunda en ucuz saatlerle saatlik sözleşme, düzenlenmiş "
+                   f"tarifede gece çalışmaktan %{100 * (1 - piyasa['enerji_tl'] / gece_duz['enerji_tl']):.0f} ucuzdu. "
+                   f"{onceki} sezonunda ise {onceki_piyasa / onceki_duz:.1f} katına mal olurdu "
+                   f"({tl(onceki_piyasa)} karşısında {tl(onceki_duz)}; {onceki} tarifesi ikincil kaynaktan). "
+                   "Bugün için sağlam kazanç düzenlenmiş tarifenin içindedir: üç zamanlı tarife ve gece pompalama.")
         st.markdown('<p class="uyari">Mavi: bugün her çiftçinin seçebildiği düzenlenmiş tarife. Yeşil: saatlik piyasa fiyatına '
                     'endeksli sözleşme; tedarikçi payı ve diğer sözleşme kalemleri eklenince pahalılaşır. Vergiler hariç. '
                     'Gece tarifesi yalnız 8 saattir (22–06): daha uzun pompalama gündüz dilimine taşar, havuz bunu önler.</p>',
@@ -500,7 +511,10 @@ with tab_su:
                "- Çiftçilerin ne kadar fazla suladığına dair Konya için ölçülmüş bir oran bulamadık; bu yüzden "
                "\"fazla sulayan çiftçi\" üzerinden tasarruf iddia etmiyoruz.\n"
                "- Saat kaydırmak tek başına su tasarrufu sağlamaz. Yeraltı suyunu koruyan şey çekilen miktarın "
-               "ölçülmesi ve sınırlanmasıdır; uygulama bunun ölçüm ve planlama aracıdır.")
+               "ölçülmesi ve sınırlanmasıdır; uygulama bunun ölçüm ve planlama aracıdır.\n"
+               f"- Derine sızan su akifere geri döndüğü için, modelde akiferden net eksilen su akıllı sulamada daha az "
+               f"değildir ({results.net_aquifer_draw(su)[ak]:,.0f} m³/ha, takvimde {results.net_aquifer_draw(su)[tk]:,.0f}). "
+               "Akıllı sulamada bitki susuz kalmadığı için daha çok su tüketir.".replace(",", "."))
     with st.expander("Neden önemli? Yeraltı suyu ve toprak üzerine kaynaklı rakamlar", expanded=True):
         n1, n2, n3 = st.columns(3)
         n1.metric("Konya Kapalı Havzası'nda obruk", "739", "AFAD envanteri, Ağustos 2026", delta_color="off", delta_arrow="off")
