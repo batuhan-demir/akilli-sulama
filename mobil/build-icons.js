@@ -20,6 +20,7 @@ const ICONS = [
   "chart-line-up",
   "chat-circle-text",
   "paper-plane-right",
+  "android-logo",
 ];
 const SOURCE_DIR = path.join(__dirname, "node_modules", "@phosphor-icons", "core", "assets", "regular");
 

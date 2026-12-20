@@ -1841,3 +1841,35 @@ button {
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
 }
+
+/* ---------- uygulama indirme bağlantısı */
+.apk-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-soft);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.apk-link:hover {
+  color: var(--accent);
+}
+
+.apk-link small {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.apk-link svg {
+  width: 20px;
+  height: 20px;
+}
+
+.land-copy .apk-link {
+  margin-top: 18px;
+}
+
+.welcome .apk-link {
+  margin-top: 2px;
+}

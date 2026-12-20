@@ -12,6 +12,8 @@
   const DEMO_CODE = "123456";
   const PUMP_KW_CHOICES = [37, 55, 75, 90, 110];
   const PHONE_DIGITS = 11;
+  const APK_PATH = "noria.apk";
+  const APK_SIZE = "20 MB";
   const PUMP_HOUR_CHOICES = [6, 8, 10, 12];
   const QUESTION_COUNT = 4;
   const FORECAST_DAYS = 5;
@@ -308,6 +310,7 @@
         </section>
         <div class="spacer"></div>
         <button class="button" data-action="start">Başlayalım</button>
+        <a class="button text apk-link" href="${APK_PATH}" download>${icon("android-logo")} Android uygulamasını indir</a>
       </main>`;
   }
 
@@ -744,6 +747,7 @@
               <button class="button" data-action="start">Başlayalım</button>
               <button class="button quiet" data-action="sheet" data-sheet="method">Nasıl hesapladık</button>
             </div>
+            <a class="apk-link" href="${APK_PATH}" download>${icon("android-logo")} Android uygulamasını indir <small>APK, ${APK_SIZE}</small></a>
           </div>
           <div class="land-visual">
             <div class="land-shann"><img class="breathing shann" src="maskot/shann-merhaba.webp" alt="" /><p class="bubble-says">Merhaba, ben Shann.</p></div>
