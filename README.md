@@ -34,7 +34,6 @@ Yeraltı suyu elektrikli pompalarla çekiliyor. Pompanın ne zaman ve ne kadar �
 | Bileşen | Sonuç | Dayanak |
 |---|---|---|
 | Üç zamanlı tarifede önce gece çalışma | Tek zamanlı tarifeye göre enerji bedelinde **%49** (2026: 295.814 → 152.298 TL) | Resmî tarife, 4 Nisan 2026 |
-| Havuzla bütün pompalamayı geceye sığdırma | Tek zamanlıya göre **%62** (113.425 TL) | Resmî tarife |
 | Saatlik fiyatlı sözleşmede en ucuz 10 saat | Aynı sözleşmede gece pompalamaya göre 2025'te 109.840 TL (**%30,5**), 2026'da 104.473 TL (**%42,0**) | EPİAŞ fiyatları, 2019–2026 |
 | Saatlik sözleşme, düzenlenmiş tarifeye karşı | 2026'da gece tarifesinden **%5 ucuz** (144.099 karşısında 152.298 TL); 2025'te **2,1 katı** (250.557 karşısında 118.539 TL) | EPİAŞ ve resmî tarife; 2025 tarifesi ikincil kaynaktan |
 | Saatlik sözleşme + havuz (6 saat) | 2025'te %39,1, 2026'da %51,1 | EPİAŞ fiyatları |
@@ -44,7 +43,7 @@ Yeraltı suyu elektrikli pompalarla çekiliyor. Pompanın ne zaman ve ne kadar �
 | Sezon öncesi tahmin modeli | 2026'da ulaşılabilir tasarrufun %92'si (model %38,5, günlük plan %42,0) | Hiç görülmemiş sezonda sınandı |
 | Aynı model, basit kurala göre | "Geçen yılın profili" kuralını yalnız 0,7 puan geçiyor | Aynı sınav |
 
-Dağıtım bedeli eklenince (saate göre değişmez) faturadaki oranlar düşer: üç zamanlı gece %26, havuzla %33.
+Dağıtım bedeli eklenince (saate göre değişmez) faturadaki oran düşer: üç zamanlı gece %26.
 
 ![Sezon analizi](docs/ekran/2-sezon-analizi.png)
 ![Su ve toprak](docs/ekran/4-su-ve-toprak.png)
