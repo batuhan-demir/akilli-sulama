@@ -30,19 +30,20 @@ CIKTI = KOK / "cikti"
 CIKTI.mkdir(exist_ok=True)
 SAAT_GUN = 10
 GECE = [22, 23, 0, 1, 2, 3, 4, 5, 6, 7]
-TEST_YILLARI = range(2021, 2026)
+SON_SEZON = 2026
+TEST_YILLARI = range(2021, SON_SEZON + 1)
 
 
 def veri() -> pd.DataFrame:
     df = pd.concat([pd.read_parquet(p) for p in sorted(PTF_DIR.glob("*.parquet"))])
     df["zaman"] = pd.to_datetime(df["date"].str[:19])
     df = df.drop_duplicates("zaman").set_index("zaman").sort_index()[["price"]]
-    df = df[df.index.year <= 2025]
+    df = df[df.index.year <= SON_SEZON]
     df["gun"] = df.index.normalize()
     gunluk = df.groupby("gun")["price"].transform("mean")
     df = df[gunluk > 0]
     df["goreli"] = df["price"] / gunluk[gunluk > 0]
-    tr = holidays.Turkey(years=range(2019, 2026))
+    tr = holidays.Turkey(years=range(2019, SON_SEZON + 1))
     df["yil"] = df.index.year
     df["ay"] = df.index.month
     df["saat"] = df.index.hour

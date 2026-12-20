@@ -34,6 +34,7 @@ EVRE_GUN = (25, 35, 50, 50)
 EKIM = "2025-04-15"
 ETKILI_YAGIS = 0.8       # yağışın bitkiye yarayan oranı (kaba VARSAYIM)
 POMPA_VERIM = 0.5        # tel-su verimi (VARSAYIM)
+SON_SEZON = 2026         # verisi 30 Eylül'e kadar tam olan son sulama sezonu
 
 
 def ptf() -> pd.Series:

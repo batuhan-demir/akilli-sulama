@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from on_analiz import CIKTI, POMPA_KW, PTF_DIR, SAAT_GUN
+from on_analiz import CIKTI, POMPA_KW, PTF_DIR, SAAT_GUN, SON_SEZON
 
 GECE = [22, 23, 0, 1, 2, 3, 4, 5, 6, 7]
 MWH_SAAT = POMPA_KW / 1000
@@ -20,7 +20,7 @@ def ptf() -> pd.Series:
     df = pd.concat([pd.read_parquet(p) for p in sorted(PTF_DIR.glob("*.parquet"))])
     s = df.set_index(pd.to_datetime(df["date"].str[:19]))["price"].sort_index()
     s = s[~s.index.duplicated()]
-    s = s[s.index.year <= 2025]
+    s = s[s.index.year <= SON_SEZON]
     ay_gun = s.index.month * 100 + s.index.day
     return s[(ay_gun >= 415) & (ay_gun <= 930)]
 

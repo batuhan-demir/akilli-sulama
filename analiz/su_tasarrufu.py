@@ -14,10 +14,10 @@ import numpy as np
 import pandas as pd
 import requests
 
-from on_analiz import CIKTI, EKIM, EVRE_GUN, KC, KONYA, POMPA_VERIM, PTF_DIR
+from on_analiz import CIKTI, EKIM, EVRE_GUN, KC, KONYA, POMPA_VERIM, PTF_DIR, SON_SEZON
 
 BURASI = Path(__file__).resolve().parent
-HAVA_CACHE = CIKTI / "konya_hava_2019_2025.csv"
+HAVA_CACHE = CIKTI / "konya_hava.csv"
 
 # --- VARSAYIMLAR (Konya killi-tınlı toprak, şeker pancarı; yerel verilerle doğrulanmalı)
 THETA_FC, THETA_WP = 0.32, 0.17   # tarla kapasitesi / solma noktası (m³/m³)
@@ -26,8 +26,8 @@ P_FAO = 0.55                      # şeker pancarı kolay alınabilir su oranı 
 TETIK = 0.9                       # akıllı: eksik RAW'ın %90'ına gelince sula
 SULAMA_VERIM = 0.75               # yağmurlama; kuyudan çekilenin %75'i toprağa girer
 KUYU_DERINLIK = 100               # m
-YILLAR = range(2019, 2026)
-DEGER_YILLARI = range(2020, 2026)
+YILLAR = range(2019, SON_SEZON + 1)
+DEGER_YILLARI = range(2020, SON_SEZON + 1)
 
 
 def hava() -> pd.DataFrame:
