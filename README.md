@@ -77,11 +77,13 @@ ortam değişkenini tanımlayın. Tanımlı değilse panel hazır şablonu kulla
 
 ## Mobil uygulama, API ve yardımcı
 
+**Canlı:** https://akilli-sulama-app.vercel.app (giriş kodu `123456`). Bilgisayarda web paneli, telefonda mobil görünüm açılır.
+
 | Parça | Klasör | Ne yapar |
 |---|---|---|
 | API | `backend/` | Express 5. Telefonla giriş, günlük plan, sezon hesabı, model tahmini, yardımcı |
 | Web arayüzü | `mobil/` | Aynı ekranlar tarayıcıda: geniş ekranda kenar çubuklu web paneli, dar ekranda telefon görünümü (`?frame=phone` telefon çerçevesini gösterir); API ile aynı adresten açılır |
-| Flutter uygulaması | `flutter_app/` | Aynı ekranların Android uygulaması; her şeyi API'den alır |
+| Flutter uygulaması | `flutter_app/` | Aynı ekranların Android uygulaması; her şeyi canlı API'den alır. `flutter analyze` temiz, 10 test |
 | Ortak hesap | `mobil/logic.js` | Plan ve tarife kuralları; API ve web prototipi aynı dosyayı kullanır |
 
 ```bash
