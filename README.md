@@ -5,7 +5,7 @@ Noria, sulama pompasına **doğru saati** ve **doğru miktarı** söyleyen karar
 
 KODROTA Hackathon 2026 · tema: Karasal Yaşam (SKA 15)
 
-![Günlük plan](docs/ekran/1-gunluk-plan.png)
+![Noria açılış sayfası](docs/web/web-1-acilis.png)
 
 ## Sorun
 
