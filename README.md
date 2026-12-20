@@ -97,7 +97,7 @@ npm run lint && npm test
 
 | Yer | Ne yapıyor | Ölçüm |
 |---|---|---|
-| Plan ekranı, "Sonraki günler" | PTF yalnız yarın için bellidir. LightGBM sonraki günlerin en ucuz saatlerini tahmin eder | 2026 sezonunda 10 saatin ortalama 8,2'si tuttu |
+| Plan ekranı, "Sonraki günler" | PTF yalnız yarın için bellidir. LightGBM sonraki günlerin en ucuz saatlerini tahmin eder | 2026 sezonunda 10 saatin ortalama 8,2'si tuttu. Gece pompalamaya göre tasarruf: model %38,4; "bugünün ucuz saatlerini tekrarla" kuralı %33-35; fiyat bilinerek %42 |
 | `GET /api/forecast` | Yayımlanan son fiyat gününden sonraki 7 gün için canlı tahmin | Gerçek fiyat henüz yok, ölçülemez |
 | Sezon ekranı | Sezon başlamadan PTF sözleşmesinin beklenen kazancı | 2026: model %38,5, fiyat bilinerek %42,0, basit kural %37,8 |
 

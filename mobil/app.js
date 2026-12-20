@@ -513,7 +513,7 @@
         <p class="card-title">${icon("chart-line-up")} Sonraki günler: model tahmini</p>
         <p class="note">Yarından sonrası için PTF henüz açıklanmadı. LightGBM modeli, önceki yılların fiyatlarından en ucuz saatleri tahmin eder.</p>
         <ul class="forecast">${rows}</ul>
-        <p class="note">Sağdaki sayı, geçmiş veride tahminin tuttuğu saat. Sezon ortalaması 10 saatte 8,2.</p>
+        <p class="note">Sağdaki sayı, geçmiş veride tahminin tuttuğu saat. Sezon ortalaması ${farm.pumpHours} saatte ${logic.meanForecastOverlap(data.forecastRanking, data.prices, farm.pumpHours).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}.</p>
       </section>`;
   }
 

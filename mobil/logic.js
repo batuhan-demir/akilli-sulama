@@ -286,6 +286,21 @@ function farmerMessage(plan) {
   return parts.join(" ");
 }
 
+/**
+ * Season average of how many predicted hours were truly among the cheapest.
+ * @param {Record<string, number[]>} ranking @param {Record<string, number[]>} pricesByDay @param {number} pumpHours
+ */
+function meanForecastOverlap(ranking, pricesByDay, pumpHours) {
+  const days = Object.keys(ranking).filter((day) => pricesByDay[day]);
+  const total = days.reduce(
+    (sum, day) =>
+      sum + overlapCount(ranking[day].slice(0, pumpHours), cheapestMarketHours(pricesByDay[day], pumpHours)),
+    0,
+  );
+
+  return days.length > 0 ? total / days.length : 0;
+}
+
 const api = {
   BAND_HOURS,
   BAND_ORDER,
@@ -297,6 +312,7 @@ const api = {
   habitHours,
   dailyCost,
   overlapCount,
+  meanForecastOverlap,
   hourRanges,
   rangesText,
   clock,

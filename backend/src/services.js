@@ -216,9 +216,11 @@ export function createServices({ data, users, config }) {
       return null;
     }
 
+    const meanHits = logic.meanForecastOverlap(data.forecastRanking, data.prices, farm.pumpHours);
+
     return {
       note: "Yarından sonrası için PTF henüz açıklanmadı. LightGBM modeli, önceki yılların fiyatlarından en ucuz saatleri tahmin eder.",
-      footnote: "Sağdaki sayı, geçmiş veride tahminin tuttuğu saat. Sezon ortalaması 10 saatte 8,2.",
+      footnote: `Sağdaki sayı, geçmiş veride tahminin tuttuğu saat. Sezon ortalaması ${farm.pumpHours} saatte ${meanHits.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}.`,
       items,
     };
   }
