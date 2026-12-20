@@ -16,50 +16,49 @@
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C4;
 }
 
-/* Açık tema: serin kâğıt, mürekkep, tek vurgu (tarla yeşili). */
+/* Koyu tema varsayılandır: koyu zemin, tek canlı vurgu. */
 :root {
-  --paper: #f1f3ee;
-  --surface: #fbfcf9;
-  --ink: #17201b;
-  --ink-soft: #55635a;
-  --line: #d3dad0;
-  --accent: #1d6a49;
-  --on-accent: #f7faf5;
-  --bar-rest: #c5cdc3;
-  --stage: #e4e8e1;
+  --paper: #0a0f13;
+  --surface: #121a20;
+  --ink: #f1f5f3;
+  --ink-soft: #93a29e;
+  --line: #22303a;
+  --accent: #35d39a;
+  --on-accent: #04170f;
+  --bar-rest: #2a3a44;
+  --stage: #05080a;
 
   --gutter: 20px;
   --radius-s: 8px;
   --radius-m: 12px;
-  --radius-l: 16px;
+  --radius-l: 20px;
   --serif: "Commissioner", system-ui, sans-serif;
   --sans: "Commissioner", system-ui, sans-serif;
 }
 
-/* Koyu tema ayrıca tasarlandı: serin zemin, sıcak vurgu. */
-:root[data-theme="dark"] {
-  --paper: #0f1518;
-  --surface: #182125;
-  --ink: #edf1ec;
-  --ink-soft: #a0b0a8;
-  --line: #2c393e;
-  --accent: #e2a84b;
-  --on-accent: #1a1408;
-  --bar-rest: #3a4a51;
-  --stage: #070a0c;
+:root[data-theme="light"] {
+  --paper: #f3f5f2;
+  --surface: #ffffff;
+  --ink: #0c1411;
+  --ink-soft: #55625c;
+  --line: #d7ded8;
+  --accent: #0e7a52;
+  --on-accent: #f3fbf7;
+  --bar-rest: #c6cfc9;
+  --stage: #e4e8e4;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #0f1518;
-    --surface: #182125;
-    --ink: #edf1ec;
-    --ink-soft: #a0b0a8;
-    --line: #2c393e;
-    --accent: #e2a84b;
-    --on-accent: #1a1408;
-    --bar-rest: #3a4a51;
-    --stage: #070a0c;
+@media (prefers-color-scheme: light) {
+  :root[data-theme="system"] {
+    --paper: #f3f5f2;
+    --surface: #ffffff;
+    --ink: #0c1411;
+    --ink-soft: #55625c;
+    --line: #d7ded8;
+    --accent: #0e7a52;
+    --on-accent: #f3fbf7;
+    --bar-rest: #c6cfc9;
+    --stage: #e4e8e4;
   }
 }
 
@@ -91,9 +90,9 @@ h1,
 h2,
 .statement {
   font-family: var(--serif);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
   text-wrap: balance;
 }
 
@@ -344,7 +343,7 @@ button {
 .demo-line {
   font-family: var(--serif);
   font-size: 22px;
-  font-weight: 600;
+  font-weight: 800;
 }
 
 /* ---------- sorular */
@@ -490,7 +489,7 @@ button {
 .money strong {
   display: block;
   font-family: var(--serif);
-  font-weight: 600;
+  font-weight: 800;
   font-size: 26px;
   font-variant-numeric: tabular-nums;
 }
@@ -502,7 +501,7 @@ button {
 
 .soil-status {
   font-family: var(--serif);
-  font-weight: 600;
+  font-weight: 800;
   font-size: 24px;
 }
 
@@ -576,7 +575,7 @@ button {
 
 .takeaway {
   font-family: var(--serif);
-  font-weight: 600;
+  font-weight: 800;
   font-size: 22px;
   line-height: 1.25;
 }
@@ -1136,7 +1135,7 @@ button {
 
 .shann-says {
   font-family: var(--serif);
-  font-weight: 600;
+  font-weight: 800;
   font-size: 19px;
   line-height: 1.25;
 }
@@ -1542,4 +1541,206 @@ button {
 
 .welcome .hours {
   height: 76px;
+}
+
+/* ---------- kimlik: hap düğmeler, kalın başlık, hafif ışık */
+.button,
+.icon-button,
+.chip.ask {
+  border-radius: 999px;
+}
+
+.button {
+  font-weight: 700;
+}
+
+.app {
+  background:
+    radial-gradient(
+      900px 520px at 88% -12%,
+      color-mix(in srgb, var(--accent) 13%, transparent),
+      transparent 62%
+    ),
+    var(--paper);
+}
+
+.desk-head > h1,
+.desk-statement {
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+
+.figure strong,
+.desk-status {
+  font-weight: 800;
+}
+
+.desk-bar {
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.fab-text {
+  display: none;
+}
+
+/* ---------- açılış sayfası (geniş ekran) */
+.land {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.land-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 64px;
+}
+
+.land-bar .brand {
+  font-size: 20px;
+}
+
+.land-hero {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 72px;
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 40px 64px 56px;
+}
+
+.land-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.land-copy h1 {
+  font-size: clamp(64px, 7.2vw, 104px);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+}
+
+.land-copy h1 em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.land-copy .lead {
+  font-size: 20px;
+  max-width: 34ch;
+}
+
+.land-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.land-actions .button {
+  padding: 0 28px;
+}
+
+.land-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.land-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.land-card .statement {
+  font-size: 30px;
+}
+
+.land-card .statement em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.land-card .hours {
+  height: 168px;
+  gap: 4px;
+}
+
+.land-shann {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  margin: 0 0 -18px 24px;
+  position: relative;
+  z-index: 1;
+}
+
+.land-shann img {
+  width: 132px;
+}
+
+.bubble-says {
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 18px 18px 18px 4px;
+  padding: 10px 16px;
+  font-weight: 600;
+  margin-bottom: 64px;
+}
+
+.land-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 0 64px 48px;
+}
+
+.land-facts .figure strong {
+  font-size: 34px;
+}
+
+@media (min-width: 960px) {
+  :root:not([data-frame="phone"]) .desk .fab {
+    width: auto;
+    height: 52px;
+    border-radius: 999px;
+    padding: 0 20px 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  :root:not([data-frame="phone"]) .desk .fab .fab-face {
+    width: 38px;
+    height: 38px;
+    background: var(--surface);
+    border-radius: 50%;
+    padding: 2px;
+  }
+
+  :root:not([data-frame="phone"]) .desk .fab-text {
+    display: inline;
+  }
 }

@@ -38,7 +38,7 @@
     sheet: null,
     toast: null,
     error: null,
-    theme: "system",
+    theme: "dark",
     user: { phone: "", name: "", signedIn: false, token: "" },
     draft: { phone: "", code: "", name: "", question: "" },
     farm: { pumpKw: 75, pumpHours: 10, tariffType: "single", tariffKnown: true, habit: "night" },
@@ -55,7 +55,7 @@
       if (saved) {
         Object.assign(state.farm, saved.farm);
         Object.assign(state.user, saved.user);
-        state.theme = saved.theme || "system";
+        state.theme = saved.theme || "dark";
         state.screen = saved.onboarded && state.user.signedIn ? "plan" : "welcome";
         state.draft.name = state.user.name;
       }
@@ -122,11 +122,7 @@
   }
 
   function applyTheme() {
-    if (state.theme === "system") {
-      document.documentElement.removeAttribute("data-theme");
-    } else {
-      document.documentElement.setAttribute("data-theme", state.theme);
-    }
+    document.documentElement.dataset.theme = state.theme;
   }
 
   // ---------------------------------------------------------------- sunucu
@@ -269,7 +265,7 @@
 
   function assistantButton() {
     return state.apiOnline && state.user.token
-      ? `<button class="fab" data-action="openAssistant" aria-label="Shann'a sor"><img class="fab-face" src="maskot/shann-merhaba.webp" alt="" /></button>`
+      ? `<button class="fab" data-action="openAssistant" aria-label="Shann'a sor"><img class="fab-face" src="maskot/shann-merhaba.webp" alt="" /><span class="fab-text">Shann'a sor</span></button>`
       : "";
   }
 
@@ -720,6 +716,54 @@
       </div>`;
   }
 
+  function deskWelcome() {
+    const prices = data.prices[DEFAULT_DAY];
+    const farm = { pumpKw: 75, pumpHours: 10, habit: "evening", tariffType: "single" };
+    const hours = logic.planHours("ptf", farm.pumpHours, prices);
+    const planCost = logic.dailyCost("ptf", hours, farm.pumpKw, data.tariff, prices);
+    const eveningCost = logic.dailyCost(
+      "ptf",
+      logic.habitHours("evening", farm.pumpHours),
+      farm.pumpKw,
+      data.tariff,
+      prices,
+    );
+    const { options } = logic.seasonOptions(farm, data.tariff, data.seasonDays, data.prices);
+    const cost = Object.fromEntries(options.map((option) => [option.key, option.cost]));
+    const overlap = logic.meanForecastOverlap(data.forecastRanking, data.prices, farm.pumpHours);
+
+    return `
+      <div class="land">
+        <header class="land-bar">
+          <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>
+          <button class="button quiet small" data-action="start">Giriş yap</button>
+        </header>
+        <section class="land-hero">
+          <div class="land-copy">
+            <h1>Pompanın <em>asistanı.</em></h1>
+            <p class="lead">Noria elektriğin en ucuz saatlerini ve tarlanın su ihtiyacını hesaplar; pompayı ne zaman çalıştıracağınızı tek mesajla söyler.</p>
+            <div class="land-actions">
+              <button class="button" data-action="start">Başlayalım</button>
+              <button class="button quiet" data-action="sheet" data-sheet="method">Nasıl hesapladık</button>
+            </div>
+          </div>
+          <div class="land-visual">
+            <div class="land-shann"><img class="breathing shann" src="maskot/shann-merhaba.webp" alt="" /><p class="bubble-says">Merhaba, ben Shann.</p></div>
+            <div class="land-card">
+              <p class="note">${logic.formatDay(DEFAULT_DAY)}, EPİAŞ'ın açıkladığı PTF</p>
+              <p class="statement">Pompa <em>${nowrapRanges(hours)}</em> arasında çalışsın.</p>
+              ${hourStrip(hours, "ptf", prices, true)}
+            </div>
+          </div>
+        </section>
+        <section class="land-facts figures">
+          ${figure(`${logic.formatDay(DEFAULT_DAY)}: akşam ${logic.formatLira(eveningCost)} yerine`, logic.formatLira(planCost), true)}
+          ${figure(`Sezonda EPDK tek zamanlı ${logic.formatLira(cost.single)} yerine üç zamanlı gece`, logic.formatLira(cost.nightFirst))}
+          ${figure("Modelin tuttuğu ucuz saat, 2026 sezonu ortalaması", `10 saatte ${overlap.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`)}
+        </section>
+      </div>`;
+  }
+
   function figure(label, value, strong) {
     return `<div class="figure${strong ? " strong" : ""}"><span>${label}</span><strong>${value}</strong></div>`;
   }
@@ -758,7 +802,7 @@
           <span class="dchart-label">Plan</span><div class="dchart-row" aria-hidden="true">${cells(planned, "on")}</div>
           <span class="dchart-label">Şimdi</span><div class="dchart-row" aria-hidden="true">${cells(current, "now")}</div>
         </div>
-        <p class="hours-readout" id="readout">Koyu sütunlar ve "Plan" satırı pompanın çalışacağı saatler; "Şimdi" satırı bugünkü alışkanlığınız. Sütuna tıklayın.</p>
+        <p class="hours-readout" id="readout">Renkli sütunlar ve "Plan" satırı pompanın çalışacağı saatler; "Şimdi" satırı bugünkü alışkanlığınız. Sütuna tıklayın.</p>
       </section>`;
   }
 
@@ -1059,7 +1103,7 @@
   };
 
   function render() {
-    const desk = isDesk() ? { plan: deskPlan, season: deskSeason }[state.screen] : null;
+    const desk = isDesk() ? { welcome: deskWelcome, plan: deskPlan, season: deskSeason }[state.screen] : null;
     const screen = desk || SCREENS[state.screen] || welcomeScreen;
 
     applyTheme();
