@@ -361,7 +361,7 @@ export function createAssistant({ services, config }) {
 
     if (/havuz/.test(text)) {
       return {
-        reply: season.pondNote ?? "Pompalama süreniz gece dilimine sığıyor; havuz ek kazanç getirmiyor.",
+        reply: season.pondNote ?? "Sulama süreniz gece dilimine sığıyor; havuz ek kazanç getirmiyor.",
         action: openSeason,
       };
     }
@@ -399,7 +399,7 @@ export function createAssistant({ services, config }) {
 
     return {
       reply:
-        "Pompa saatleri, tarla durumu, tarifeler, havuz ve sezon maliyeti hakkında sorabilirsiniz. Örneğin: Neden bu saatler?",
+        "Sulama saatleri, tarla durumu, tarifeler, havuz ve sezon maliyeti hakkında sorabilirsiniz. Örneğin: Neden bu saatler?",
       action: null,
     };
   }

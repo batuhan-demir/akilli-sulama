@@ -135,7 +135,7 @@ test("an unwritable user file does not break sign-in or saving", async () => {
 test("the hourly-contract plan uses the real market price and the model forecast", async () => {
   const { body } = await call("GET", "/api/plan?date=2026-07-17");
 
-  assert.equal(body.statement, "Pompayı 06:00-14:00 ve 15:00-17:00 arasında çalıştırın.");
+  assert.equal(body.statement, "06:00-14:00 ve 15:00-17:00 arasında sulayın.");
   assert.equal(body.hourly.filter((hour) => hour.on).length, 10);
   assert.ok(body.saving > 0);
   assert.equal(body.soil.status, "Bugün sulama günü");

@@ -118,7 +118,7 @@ test("the farmer message states day, hours and saving", () => {
     irrigate: true,
   });
 
-  assert.match(message, /^17 Temmuz Cuma: pompanızı 22:00-08:00 arasında/);
+  assert.match(message, /^17 Temmuz Cuma: sulamayı 22:00-08:00 arasında yapın/);
   assert.match(message, /1\.690 TL az/);
   assert.match(message, /sulama günü/);
 });

@@ -172,7 +172,7 @@ export function createServices({ data, users, config }) {
       detail = `${farm.pumpHours} saat. Önce gece dilimi, kalan ${farm.pumpHours - logic.BAND_HOURS.night} saat sabah.`;
     }
 
-    return { statement: `Pompayı ${logic.rangesText(hours)} arasında çalıştırın.`, detail, cta: null };
+    return { statement: `${logic.rangesText(hours)} arasında sulayın.`, detail, cta: null };
   }
 
   function soilFor(day) {
@@ -343,7 +343,7 @@ export function createServices({ data, users, config }) {
       },
       backtest: {
         ...data.forecastBacktest,
-        note: `PTF sözleşmesinde gece pompalamaya göre ${data.season} tasarrufu. Model (LightGBM) yalnız önceki yılların verisiyle eğitildi; basit kuralı az farkla geçiyor.`,
+        note: `PTF sözleşmesinde gece sulamaya göre ${data.season} tasarrufu. Model (LightGBM) yalnız önceki yılların verisiyle eğitildi; basit kuralı az farkla geçiyor.`,
       },
       sources: [
         `EPDK tarifesi: ${data.tariff.source}.`,

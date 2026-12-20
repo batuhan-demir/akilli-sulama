@@ -271,7 +271,7 @@ function formatDayShort(isoDate) {
  * @param {{ isoDate: string, hours: number[], savingTl: number, irrigate: boolean }} plan
  */
 function farmerMessage(plan) {
-  const parts = [`${formatDay(plan.isoDate)}: pompanızı ${rangesText(plan.hours)} arasında çalıştırın.`];
+  const parts = [`${formatDay(plan.isoDate)}: sulamayı ${rangesText(plan.hours)} arasında yapın.`];
 
   parts.push("Elektriğin en ucuz saatleri bunlar.");
 
