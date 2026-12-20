@@ -1,0 +1,5 @@
+kuyu_derinligi_m,kWh_per_m3,ihtiyac_kadar_kWh_ha,ihtiyac_kadar_TL_ha_PTF,her_%10_fazla_sulama_m3_ha,her_%10_fazla_sulama_TL_ha
+50,0.27,2463.61,6492.98,904.08,649.3
+100,0.55,4927.22,12985.96,904.08,1298.6
+150,0.82,7390.82,19478.95,904.08,1947.89
+200,1.09,9854.43,25971.93,904.08,2597.19

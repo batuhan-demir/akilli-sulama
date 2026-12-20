@@ -1,0 +1,367 @@
+"""Akıllı Sulama Pompası: demo web paneli (Streamlit).
+
+Çalıştırma (08_akilli_sulama klasöründen):
+    ../../epias_bitirme/.venv/Scripts/python -m streamlit run app/app.py
+Veri: EPİAŞ PTF ve gerçek zamanlı üretim (ana projenin önbelleği, yalnız okunur).
+"""
+
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+KOK = Path(__file__).resolve().parents[3]
+EPIAS = KOK / "epias_bitirme" / "data" / "raw" / "epias"
+GECE = [22, 23, 0, 1, 2, 3, 4, 5, 6, 7]
+ALISKANLIK = {"Gece 22:00–08:00": GECE, "Gündüz 08:00–18:00": list(range(8, 18)), "Akşam 14:00–24:00": list(range(14, 24))}
+UC_ZAMAN = {**{h: "Gece" for h in [22, 23, 0, 1, 2, 3, 4, 5]}, **{h: "Gündüz" for h in range(6, 17)},
+            **{h: "Puant" for h in range(17, 22)}}
+GES_PERFORMANS = 0.75  # VARSAYIM: panel kWp başına tepe saat çıkışı oranı
+YESIL, GRI, KIRMIZI = "#2f7d55", "#c9d1d3", "#b5543c"
+MODLAR = ["① PTF'ye endeksli sözleşme", "② EPDK üç zamanlı tarife", "③ Kendi GES'im + havuz", "④ Kooperatif (çok pompa)"]
+
+st.set_page_config(page_title="Akıllı Sulama Pompası", page_icon="💧", layout="wide")
+st.markdown("""
+<style>
+.block-container {padding-top: 1.6rem; max-width: 1250px;}
+div[data-testid="stMetric"] {background: #f5f8f6; border: 1px solid #e1e8e3; border-radius: 10px; padding: 10px 14px;}
+.plan-kutu {background: #eaf4ee; border-left: 5px solid #2f7d55; border-radius: 8px; padding: 14px 18px; font-size: 1.15rem;}
+.uyari {color: #6b6b6b; font-size: 0.85rem;}
+</style>""", unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------- veri
+@st.cache_data
+def ptf() -> pd.Series:
+    df = pd.concat([pd.read_parquet(p) for p in sorted((EPIAS / "mcp").glob("*.parquet"))])
+    s = df.set_index(pd.to_datetime(df["date"].str[:19]))["price"].sort_index()
+    return s[~s.index.duplicated()]
+
+
+@st.cache_data
+def gunes_profili() -> pd.DataFrame:
+    """Ay x saat, tepe = 1 olacak şekilde normalize edilmiş lisanslı GES üretim profili (son tam yıl)."""
+    yil = max(int(p.stem[:4]) for p in (EPIAS / "rt-gen").glob("*.parquet")) - 1
+    df = pd.concat([pd.read_parquet(p) for p in sorted((EPIAS / "rt-gen").glob(f"{yil}-*.parquet"))])
+    t = pd.to_datetime(df["date"].str[:19])
+    prof = df.assign(ay=t.dt.month, saat=t.dt.hour).groupby(["ay", "saat"])["sun"].mean().unstack()
+    return prof.div(prof.max(axis=1), axis=0).fillna(0)
+
+
+def gun_fiyati(s: pd.Series, d: date) -> pd.Series:
+    g = s[s.index.normalize() == pd.Timestamp(d)]
+    g.index = g.index.hour
+    return g
+
+
+def araliklar(saatler) -> str:
+    saatler = sorted(saatler)
+    if not saatler:
+        return "-"
+    parca, bas, onceki = [], saatler[0], saatler[0]
+    for h in saatler[1:] + [None]:
+        if h is None or h != onceki + 1:
+            parca.append(f"{bas:02d}:00–{(onceki + 1) % 24:02d}:00")
+            if h is not None:
+                bas = h
+        if h is not None:
+            onceki = h
+    return " · ".join(parca)
+
+
+def taban_saatleri(aliskanlik: list, saat: int) -> list:
+    """Alışkanlık: pencerenin başından itibaren ardışık 'saat' kadar saat (10'dan uzunsa pencere devam eder)."""
+    bas = aliskanlik[0]
+    return [(bas + k) % 24 for k in range(saat)]
+
+
+def tl(x: float) -> str:
+    return f"{x:,.0f} TL".replace(",", ".")
+
+
+def fiyat_grafigi(fiyat: pd.Series, secili, baslik: str, ek: pd.Series | None = None, ek_ad: str = "") -> go.Figure:
+    renk = [YESIL if h in secili else GRI for h in fiyat.index]
+    fig = go.Figure(go.Bar(x=[f"{h:02d}" for h in fiyat.index], y=fiyat.values, marker_color=renk,
+                           hovertemplate="%{x}:00 → %{y:,.0f} TL/MWh<extra></extra>", name="PTF"))
+    if ek is not None:
+        fig.add_trace(go.Scatter(x=[f"{h:02d}" for h in ek.index], y=ek.values, yaxis="y2", name=ek_ad,
+                                 line=dict(color="#e0a000", width=3)))
+        fig.update_layout(yaxis2=dict(overlaying="y", side="right", title=ek_ad, showgrid=False))
+    fig.update_layout(title=baslik, height=360, margin=dict(l=10, r=10, t=50, b=10), showlegend=ek is not None,
+                      xaxis_title="Saat", yaxis_title="TL/MWh", plot_bgcolor="white", legend=dict(orientation="h", y=1.12))
+    fig.update_yaxes(gridcolor="#eee")
+    return fig
+
+
+@st.cache_data
+def sezon_tasarrufu(kw: float, saat: int, aliskanlik: tuple) -> tuple[pd.DataFrame, pd.DataFrame]:
+    s = ptf()
+    s = s[s.index.year <= 2025]
+    md = s.index.month * 100 + s.index.day
+    s = s[(md >= 415) & (md <= 930)]
+    gun = s.index.normalize()
+    mask = np.isin(s.index.hour, taban_saatleri(list(aliskanlik), saat))
+    taban = s[mask].groupby(gun[mask]).sum() * kw / 1000
+    akilli = s.groupby(gun).apply(lambda x: x.nsmallest(saat).sum()) * kw / 1000
+    d = pd.DataFrame({"Alışkanlık": taban, "Akıllı": akilli})
+    yil = d.groupby(d.index.year).sum()
+    yil["Tasarruf %"] = 100 * (1 - yil["Akıllı"] / yil["Alışkanlık"])
+    ay = d.groupby([d.index.year, d.index.month]).sum()
+    ay["Tasarruf %"] = 100 * (1 - ay["Akıllı"] / ay["Alışkanlık"])
+    return yil, ay
+
+
+@st.cache_data
+def havuz_egrisi(gunluk_kwh: float, yil: int, aliskanlik: tuple, mevcut_saat: int) -> pd.DataFrame:
+    s = ptf()
+    s = s[s.index.year == yil]
+    md = s.index.month * 100 + s.index.day
+    s = s[(md >= 415) & (md <= 930)]
+    gun = s.index.normalize()
+    mask = np.isin(s.index.hour, taban_saatleri(list(aliskanlik), mevcut_saat))
+    taban = s[mask].groupby(gun[mask]).mean().sum() * gunluk_kwh / 1000
+    satir = []
+    for h in range(mevcut_saat, 1, -1):
+        m = s.groupby(gun).apply(lambda x: x.nsmallest(h).mean()).sum() * gunluk_kwh / 1000
+        satir.append({"Günlük çalışma (saat)": h, "Gereken pompa (kW)": gunluk_kwh / h, "Sezon maliyeti": m,
+                      "Tasarruf %": 100 * (1 - m / taban)})
+    return pd.DataFrame(satir)
+
+
+# ---------------------------------------------------------------- kenar çubuğu
+s_all = ptf()
+son_gun = s_all.index.max().date()
+
+with st.sidebar:
+    st.header("⚙️ Çiftlik bilgileri")
+    mod = st.radio("Tarife / kullanım modu", MODLAR)
+    kw = st.number_input("Pompa gücü (kW)", 5.0, 500.0, 75.0, 5.0)
+    saat = st.slider("Günlük pompalama ihtiyacı (saat)", 2, 20, 10)
+    aliskanlik_ad = st.selectbox("Bugün pompayı ne zaman çalıştırıyorsunuz?", list(ALISKANLIK))
+    if "plan_gunu" not in st.session_state:
+        st.session_state.plan_gunu = son_gun
+    b1, b2 = st.columns(2)
+    if b1.button("📅 Yarın", width="stretch"):
+        st.session_state.plan_gunu = son_gun
+    if b2.button("☀️ Örnek gün", width="stretch"):
+        st.session_state.plan_gunu = date(2025, 6, 17)
+    plan_gunu = st.date_input("Plan günü", min_value=date(2019, 1, 1), max_value=son_gun, key="plan_gunu",
+                              help="Yarın = EPİAŞ'ın fiyatını açıkladığı en son gün ('yarın').")
+    st.caption(f"Veri: EPİAŞ PTF · son ilan edilen gün **{son_gun:%d.%m.%Y}**")
+
+aliskanlik = ALISKANLIK[aliskanlik_ad]
+fiyat = gun_fiyati(s_all, plan_gunu)
+
+# ---------------------------------------------------------------- başlık
+st.title("💧 Akıllı Sulama Pompası")
+st.markdown("**Yarının elektrik fiyatı bugünden belli. Pompanı en ucuz saatlerde çalıştır, havuzunu su bataryası yap.**")
+
+if len(fiyat) < 24:
+    st.error("Bu gün için 24 saatlik fiyat bulunamadı. Başka bir gün seçin.")
+    st.stop()
+
+tab_plan, tab_sezon, tab_havuz, tab_yontem = st.tabs(
+    ["📅 Günlük plan", "📈 Sezon analizi", "🔋 Su bataryası (havuz)", "ℹ️ Yöntem"])
+
+# ---------------------------------------------------------------- günlük plan
+with tab_plan:
+    taban_saat = taban_saatleri(aliskanlik, saat)
+    taban_tl = fiyat.loc[taban_saat].sum() * kw / 1000
+    ek_bilgi, ek_seri, ek_ad = None, None, ""
+
+    if mod == MODLAR[0]:
+        secili = fiyat.nsmallest(saat).index.tolist()
+        akilli_tl = fiyat.loc[secili].sum() * kw / 1000
+
+    elif mod == MODLAR[1]:
+        st.markdown("**EPDK üç zamanlı tarife birim fiyatları** (faturanızdan girin, TL/kWh)")
+        c1, c2, c3 = st.columns(3)
+        t_gece = c1.number_input("Gece (22–06)", key="t_gece", min_value=0.0, value=None, step=0.1, format="%.3f")
+        t_gunduz = c2.number_input("Gündüz (06–17)", key="t_gunduz", min_value=0.0, value=None, step=0.1, format="%.3f")
+        t_puant = c3.number_input("Puant (17–22)", key="t_puant", min_value=0.0, value=None, step=0.1, format="%.3f")
+        sira = {"Gece": 0, "Gündüz": 1, "Puant": 2}
+        secili = sorted(range(24), key=lambda h: (sira[UC_ZAMAN[h]], fiyat[h]))[:saat]
+        if None in (t_gece, t_gunduz, t_puant):
+            akilli_tl = taban_tl = None
+            ek_bilgi = "Tarife fiyatlarını girince TL tasarrufu hesaplanır. Plan: önce gece, sonra gündüz; puanttan kaçın."
+        else:
+            birim = {"Gece": t_gece, "Gündüz": t_gunduz, "Puant": t_puant}
+            akilli_tl = sum(birim[UC_ZAMAN[h]] for h in secili) * kw
+            taban_tl = sum(birim[UC_ZAMAN[h]] for h in taban_saat) * kw
+
+    elif mod == MODLAR[2]:
+        kwp = st.number_input("GES kurulu gücü (kWp)", 0.0, 2000.0, 100.0, 10.0)
+        prof = gunes_profili().loc[plan_gunu.month]
+        gunes_kw = prof * kwp * GES_PERFORMANS
+        sebeke_kw = (kw - gunes_kw.clip(upper=kw)).clip(lower=0)
+        maliyet_saat = sebeke_kw * fiyat / 1000
+        secili = maliyet_saat.nsmallest(saat).index.tolist()
+        akilli_tl = maliyet_saat.loc[secili].sum()
+        bedava = gunes_kw.loc[secili].clip(upper=kw).sum()
+        ek_seri, ek_ad = gunes_kw, "GES üretimi (kW, tahmini)"
+        ek_bilgi = (f"Pompanın günlük {kw * saat:,.0f} kWh ihtiyacının **{bedava:,.0f} kWh**'i kendi GES'inizden "
+                    f"(%{100 * bedava / (kw * saat):.0f}). GES profili: EPİAŞ lisanslı güneş üretiminin bu aydaki ortalama "
+                    f"şekli (yaklaşık).")
+
+    else:
+        c1, c2 = st.columns(2)
+        n_pompa = c1.number_input("Kooperatifteki pompa sayısı", 1, 500, 20)
+        m_ayni = c2.number_input("Aynı anda en fazla çalışabilecek pompa (trafo/şebeke sınırı)", 1, 500, 15)
+        gerekli = n_pompa * saat
+        if gerekli > 24 * m_ayni:
+            st.error(f"{n_pompa} pompa × {saat} saat = {gerekli} pompa-saat; sınır {24 * m_ayni}. Sınırı artırın.")
+            st.stop()
+        def dagit(sira: list) -> np.ndarray:
+            """Pompaları 'sira'daki saat önceliğiyle, saat başına en fazla m_ayni pompa olacak şekilde dağıt."""
+            kapasite = {h: 0 for h in range(24)}
+            a = np.zeros((n_pompa, 24), dtype=int)
+            for p in range(n_pompa):
+                for h in [h for h in sira if kapasite[h] < m_ayni][:saat]:
+                    a[p, h] = 1
+                    kapasite[h] += 1
+            return a
+
+        atama = dagit(fiyat.sort_values().index.tolist())
+        taban_sira = taban_saatleri(aliskanlik, 24)
+        taban_atama = dagit(taban_sira)  # alışkanlık saatleri önce, taşan pompalar sonraki saatlere (aynı trafo sınırı)
+        yuk = pd.Series(atama.sum(axis=0), index=range(24))
+        secili = [h for h in range(24) if yuk[h] > 0]
+        akilli_tl = (yuk * fiyat).sum() * kw / 1000
+        taban_tl = (pd.Series(taban_atama.sum(axis=0), index=range(24)) * fiyat).sum() * kw / 1000
+        ek_seri, ek_ad = yuk, "Çalışan pompa sayısı"
+
+    # --- özet kutuları
+    k1, k2, k3, k4 = st.columns(4)
+    if akilli_tl is not None:
+        k1.metric("Akıllı plan maliyeti", tl(akilli_tl))
+        k2.metric(f"Alışkanlık ({aliskanlik_ad.split()[0].lower()})", tl(taban_tl))
+        k3.metric("Bugünkü tasarruf", tl(taban_tl - akilli_tl),
+                  f"%{100 * (1 - akilli_tl / taban_tl):.1f}" if taban_tl else None)
+    else:
+        k1.metric("Akıllı plan maliyeti", "–"); k2.metric("Alışkanlık", "–"); k3.metric("Bugünkü tasarruf", "–")
+    k4.metric("Günün en ucuz / pahalı saati", f"{fiyat.idxmin():02d}:00 / {fiyat.idxmax():02d}:00",
+              f"{fiyat.min():,.0f} / {fiyat.max():,.0f} TL/MWh", delta_color="off")
+
+    if mod == MODLAR[3]:
+        st.markdown(f'<div class="plan-kutu">📲 <b>{plan_gunu:%d.%m.%Y}</b> için {n_pompa} pompanın sırası hazır. '
+                    f'Pompalar şu saatlerde çalışacak: <b>{araliklar(secili)}</b></div>', unsafe_allow_html=True)
+    else:
+        st.markdown(f'<div class="plan-kutu">📲 <b>{plan_gunu:%d.%m.%Y}</b> günü pompanızı şu saatlerde çalıştırın: '
+                    f'<b>{araliklar(secili)}</b></div>', unsafe_allow_html=True)
+    if ek_bilgi:
+        st.info(ek_bilgi)
+
+    st.plotly_chart(fiyat_grafigi(fiyat, secili, "Saatlik elektrik fiyatı (PTF) · yeşil = pompa çalışıyor", ek_seri, ek_ad),
+                    width="stretch")
+
+    if mod == MODLAR[3]:
+        hm = go.Figure(go.Heatmap(z=atama, x=[f"{h:02d}" for h in range(24)], y=[f"Pompa {i + 1}" for i in range(n_pompa)],
+                                  colorscale=[[0, "#f1f3f2"], [1, YESIL]], showscale=False, xgap=1, ygap=1))
+        hm.update_layout(title="Kooperatif pompa sırası", height=max(260, 18 * n_pompa), margin=dict(l=10, r=10, t=40, b=10))
+        st.plotly_chart(hm, width="stretch")
+
+    st.markdown('<p class="uyari">Tasarruf yalnızca enerji bedeli üzerinden; dağıtım bedeli ve vergiler saate göre '
+                'değişmez. ① ve ③–④ modlarında PTF\'ye endeksli sözleşme varsayılır.</p>', unsafe_allow_html=True)
+
+# ---------------------------------------------------------------- sezon analizi
+with tab_sezon:
+    st.subheader("Geçmiş sezonlarda bu plan ne kazandırırdı?")
+    st.caption(f"Sulama sezonu 15 Nisan – 30 Eylül · {kw:.0f} kW pompa, günde {saat} saat · "
+               f"karşılaştırma: {aliskanlik_ad} · PTF'ye endeksli sözleşme · gerçek EPİAŞ fiyatları")
+    yil, ay = sezon_tasarrufu(kw, saat, tuple(aliskanlik))
+    son = yil.index.max()
+    m1, m2, m3 = st.columns(3)
+    m1.metric(f"{son} sezon tasarrufu", tl(yil.loc[son, "Alışkanlık"] - yil.loc[son, "Akıllı"]),
+              f"%{yil.loc[son, 'Tasarruf %']:.1f}")
+    m2.metric(f"{son} akıllı plan maliyeti", tl(yil.loc[son, "Akıllı"]))
+    m3.metric(f"{yil.index.min()}'den {son}'e tasarruf oranı",
+              f"%{yil['Tasarruf %'].iloc[0]:.0f} → %{yil['Tasarruf %'].iloc[-1]:.0f}")
+
+    c1, c2 = st.columns([1.1, 1])
+    f1 = go.Figure(go.Bar(x=yil.index.astype(str), y=yil["Tasarruf %"], marker_color=YESIL,
+                          text=[f"%{v:.0f}" for v in yil["Tasarruf %"]], textposition="outside"))
+    f1.update_layout(title="Yıllara göre tasarruf oranı (güneş arttıkça büyüyor)", height=360, yaxis_title="%",
+                     plot_bgcolor="white", margin=dict(l=10, r=10, t=50, b=10))
+    c1.plotly_chart(f1, width="stretch")
+
+    sec_yil = c2.selectbox("Aylık kırılım için yıl", list(yil.index[::-1]))
+    a = ay.loc[sec_yil]
+    aylar = {4: "Nisan", 5: "Mayıs", 6: "Haziran", 7: "Temmuz", 8: "Ağustos", 9: "Eylül"}
+    f2 = go.Figure(go.Bar(x=[aylar[m] for m in a.index], y=a["Tasarruf %"], marker_color="#4a8f6c",
+                          text=[f"%{v:.0f}" for v in a["Tasarruf %"]], textposition="outside"))
+    f2.update_layout(title=f"{sec_yil}: aylara göre tasarruf", height=310, yaxis_title="%", plot_bgcolor="white",
+                     margin=dict(l=10, r=10, t=50, b=10))
+    c2.plotly_chart(f2, width="stretch")
+
+    tablo = yil.copy()
+    tablo.index.name = "Yıl"
+    tablo["Tasarruf (TL)"] = tablo["Alışkanlık"] - tablo["Akıllı"]
+    st.dataframe(tablo.style.format({"Alışkanlık": "{:,.0f} TL", "Akıllı": "{:,.0f} TL", "Tasarruf (TL)": "{:,.0f} TL",
+                                     "Tasarruf %": "%{:.1f}"}), width="stretch")
+    st.caption("TL tutarları o yılın fiyatlarıyladır (nominal); 2022 sıçraması enerji krizi ve enflasyondan.")
+
+# ---------------------------------------------------------------- havuz
+with tab_havuz:
+    st.subheader("🔋 Havuzu su bataryası yap: aynı suyu daha az ve daha ucuz saatte çek")
+    st.markdown("Pompa ne kadar güçlüyse aynı su o kadar kısa sürede çekilir ve yalnız günün **en ucuz** saatleri "
+                "kullanılır. Su havuzda bekler, tarla istediğiniz saatte sulanır.")
+    gunluk_kwh = kw * saat
+    c1, c2, c3 = st.columns(3)
+    h_yil = c1.selectbox("Sezon", [2025, 2024, 2023, 2022], key="hyil")
+    kuyu = c2.number_input("Kuyu derinliği (m)", 10, 400, 100, 10)
+    verim = c3.slider("Pompa verimi", 0.3, 0.8, 0.5, 0.05)
+    egri = havuz_egrisi(gunluk_kwh, h_yil, tuple(aliskanlik), saat)
+    secenek = list(range(saat, 1, -1))
+    yeni_saat = st.select_slider("Havuzla günlük pompalama süresi (saat)", options=secenek,
+                                 value=min(secenek, key=lambda h: abs(h - round(saat * 0.6))))
+    sat = egri[egri["Günlük çalışma (saat)"] == yeni_saat].iloc[0]
+    ref = egri[egri["Günlük çalışma (saat)"] == saat].iloc[0]
+
+    debi = gunluk_kwh / saat * 1000 * verim / (1000 * 9.81 * kuyu) * 3600  # m³/saat (mevcut pompa)
+    gunluk_m3 = debi * saat
+    alan = gunluk_m3 / 2.0
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Gereken pompa gücü", f"{sat['Gereken pompa (kW)']:.0f} kW", f"mevcut {kw:.0f} kW", delta_color="off")
+    m2.metric(f"Havuzla {h_yil} tasarrufu", f"%{sat['Tasarruf %']:.1f}", f"{sat['Tasarruf %'] - ref['Tasarruf %']:+.1f} puan ({saat} saate göre)")
+    m3.metric("Ek kazanç (sezon)", tl(ref["Sezon maliyeti"] - sat["Sezon maliyeti"]))
+    m4.metric("Bir günlük su için havuz", f"{gunluk_m3:,.0f} m³".replace(",", "."), f"≈ {np.sqrt(alan):.0f} × {np.sqrt(alan):.0f} × 2 m",
+              delta_color="off")
+
+    f3 = go.Figure(go.Scatter(x=egri["Günlük çalışma (saat)"], y=egri["Tasarruf %"], mode="lines+markers+text",
+                              text=[f"%{v:.0f}" for v in egri["Tasarruf %"]], textposition="top center",
+                              line=dict(color=YESIL, width=3)))
+    f3.add_vline(x=yeni_saat, line_dash="dash", line_color=KIRMIZI)
+    f3.update_layout(title=f"{h_yil}: günlük pompalama süresi kısaldıkça tasarruf", height=380, plot_bgcolor="white",
+                     xaxis=dict(title="Günlük pompalama (saat) · aynı su", autorange="reversed"), yaxis_title="Tasarruf %",
+                     margin=dict(l=10, r=10, t=50, b=10))
+    st.plotly_chart(f3, width="stretch")
+    st.markdown('<p class="uyari">Kısıtlar: kuyunun daha yüksek debiyi kaldırması gerekir; güçlü pompa ve havuz yatırım '
+                'ister; yüksek debide boru sürtünmesi m³ başına enerjiyi biraz artırır (hesaba dahil değil). '
+                'Havuz boyutu ve debi fizik formülüyle kaba tahmindir.</p>', unsafe_allow_html=True)
+
+# ---------------------------------------------------------------- yöntem
+with tab_yontem:
+    st.subheader("Nasıl çalışıyor?")
+    st.markdown(f"""
+1. **EPİAŞ yarının 24 saatlik elektrik fiyatını (PTF) bugün öğleden sonra açıklar.** Tahmine gerek yoktur.
+2. Uygulama pompanın günlük çalışma ihtiyacını alır ve seçilen moda göre **en ucuz saatleri** seçer:
+   - **① PTF sözleşmesi:** günün en ucuz *N* saati.
+   - **② Üç zamanlı tarife:** önce gece, sonra gündüz; puanttan kaçınılır.
+   - **③ GES + havuz:** önce kendi güneşiniz (bedava), kalan ihtiyaç en ucuz şebeke saatlerinden.
+   - **④ Kooperatif:** tüm pompalar trafo sınırını aşmadan en ucuz saatlere sırayla dağıtılır.
+3. Maliyet = seçilen saatlerin PTF'si × pompa gücü. Alışkanlıkla karşılaştırılır.
+
+**Bulgular (gerçek EPİAŞ verisi, 75 kW, günde 10 saat, gece pompalamaya göre):** tasarruf 2021'de %6, 2025'te %30.
+Havuzla 6 saate inildiğinde 2025'te %39.
+
+**Varsayımlar ve sınırlar**
+- Tasarruf yalnızca enerji bedeli (PTF) üzerinden; dağıtım bedeli ve vergiler saate göre değişmez.
+- ① ③ ④ modları PTF'ye endeksli sözleşme (serbest tüketici) varsayar.
+- GES profili, EPİAŞ lisanslı güneş üretiminin aylık ortalama şeklinden (performans oranı {GES_PERFORMANS}).
+- Pompa saat saat açılıp kapanabilir; seçilen saatlerin ardışık olması gerekmez.
+
+Veri: EPİAŞ Şeffaflık Platformu (PTF, gerçek zamanlı üretim), 2019 – {son_gun:%m.%Y}.
+""")
