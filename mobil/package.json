@@ -1,0 +1,19 @@
+{
+  "name": "akilli-sulama-mobil",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "format": "prettier --write .",
+    "lint": "eslint . && prettier --check .",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@fontsource-variable/inter": "^5.0.0",
+    "@fontsource-variable/newsreader": "^5.0.0",
+    "@phosphor-icons/core": "^2.1.1",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
+    "prettier": "^3.0.0"
+  }
+}
