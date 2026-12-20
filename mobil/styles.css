@@ -370,7 +370,7 @@ button {
 /* ---------- sorular */
 .progress {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
 
@@ -746,4 +746,201 @@ button {
   .button {
     transition: none;
   }
+}
+
+/* ---------- giriş, karşılama, tahmin ve yardımcı */
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-s);
+}
+
+.sign-in h1 {
+  font-size: 30px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.input {
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 18px;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.input::placeholder {
+  color: var(--ink-soft);
+}
+
+.input.code {
+  font-size: 24px;
+  letter-spacing: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  border-left: 3px solid var(--ink);
+  padding-left: 12px;
+  font-weight: 600;
+}
+
+.button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.button.small {
+  min-height: 44px;
+  font-size: 15px;
+  align-self: flex-start;
+}
+
+.greeting-row {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  align-items: center;
+  gap: 12px;
+}
+
+.greeting {
+  font-size: 28px;
+}
+
+.day-row {
+  grid-template-columns: 44px 1fr 44px;
+}
+
+.forecast {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.forecast li {
+  display: grid;
+  grid-template-columns: 84px 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.forecast-day {
+  color: var(--ink-soft);
+}
+
+.forecast-hit {
+  font-weight: 600;
+}
+
+.money.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.money.three strong {
+  font-size: 22px;
+}
+
+.money.three span {
+  font-size: 13px;
+}
+
+.fab {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 88px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+}
+
+.fab .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.sheet.tall {
+  height: 90%;
+  max-height: 90%;
+}
+
+.chat {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scrollbar-width: none;
+}
+
+.bubble {
+  max-width: 88%;
+  border-radius: var(--radius-l);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.bubble.assistant {
+  align-self: flex-start;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.bubble.user {
+  align-self: flex-end;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ask-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chip.ask {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.composer {
+  display: grid;
+  grid-template-columns: 1fr 52px;
+  gap: 8px;
+}
+
+.icon-button.send {
+  width: 52px;
+  height: 52px;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }

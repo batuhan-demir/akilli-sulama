@@ -6,13 +6,22 @@
   const logic = window.AppLogic;
   const root = document.getElementById("app");
 
-  const STORAGE_KEY = "sulama.v1";
+  const STORAGE_KEY = "sulama.v2";
   const DEFAULT_DAY = "2026-07-17";
+  // Gösterim sürümü: SMS gönderilmez, bu kod her zaman geçerlidir.
+  const DEMO_CODE = "123456";
   const PUMP_KW_CHOICES = [37, 55, 75, 110];
   const PUMP_HOUR_CHOICES = [6, 8, 10, 12];
+  const QUESTION_COUNT = 4;
+  const FORECAST_DAYS = 5;
   const AXIS_START = 12;
   const BAND_NAMES = { night: "gece", day: "gündüz", peak: "puant" };
-  const HABIT_NAMES = { night: "Gece", day: "Gündüz", evening: "Akşam" };
+  const HABIT_NAMES = { night: "gece", day: "gündüz", evening: "akşam" };
+  const TARIFF_NAMES = {
+    single: "EPDK tek zamanlı",
+    three: "EPDK üç zamanlı",
+    ptf: "PTF'ye endeksli sözleşme",
+  };
   const THEMES = [
     ["system", "Sistem"],
     ["light", "Açık"],
@@ -28,8 +37,14 @@
     ),
     sheet: null,
     toast: null,
+    error: null,
     theme: "system",
+    user: { phone: "", name: "", signedIn: false, token: "" },
+    draft: { phone: "", code: "", name: "", question: "" },
     farm: { pumpKw: 75, pumpHours: 10, tariffType: "single", tariffKnown: true, habit: "night" },
+    // Yardımcı yalnız sayfa API sunucusundan açıldığında çalışır.
+    apiOnline: false,
+    chat: { turns: [], suggestions: [], waiting: false, loaded: false },
   };
 
   // ---------------------------------------------------------------- durum
@@ -39,8 +54,10 @@
 
       if (saved) {
         Object.assign(state.farm, saved.farm);
+        Object.assign(state.user, saved.user);
         state.theme = saved.theme || "system";
-        state.screen = saved.onboarded ? "plan" : "welcome";
+        state.screen = saved.onboarded && state.user.signedIn ? "plan" : "welcome";
+        state.draft.name = state.user.name;
       }
     } catch {
       localStorage.removeItem(STORAGE_KEY);
@@ -48,7 +65,7 @@
 
     const params = new URLSearchParams(location.search);
 
-    // Ekran görüntüsü ve sunum için adresten durum verilebilir: ?screen=plan&theme=dark&tariff=three&habit=evening
+    // Ekran görüntüsü ve sunum için adresten durum verilebilir: ?screen=plan&tariff=ptf&habit=night&name=Ahmet
     if (params.has("screen")) {
       state.screen = params.get("screen");
     }
@@ -73,6 +90,16 @@
       state.farm.pumpHours = Number(params.get("hours"));
     }
 
+    if (params.has("name")) {
+      state.user.name = params.get("name");
+      state.draft.name = state.user.name;
+    }
+
+    if (params.has("phone")) {
+      state.draft.phone = params.get("phone");
+      state.user.phone = logic.normalizePhone(state.draft.phone) || "";
+    }
+
     if (params.has("day")) {
       const index = data.soil.findIndex((day) => day.date === params.get("day"));
 
@@ -83,7 +110,10 @@
   function saveState() {
     const onboarded = state.screen === "plan" || state.screen === "season";
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ farm: state.farm, theme: state.theme, onboarded }));
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ farm: state.farm, user: state.user, theme: state.theme, onboarded }),
+    );
   }
 
   function applyTheme() {
@@ -94,24 +124,86 @@
     }
   }
 
+  // ---------------------------------------------------------------- sunucu
+  async function api(method, path, body) {
+    const response = await fetch(path, {
+      method,
+      headers: {
+        "content-type": "application/json",
+        ...(state.user.token ? { authorization: `Bearer ${state.user.token}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const payload = await response.json();
+
+    if (!response.ok) {
+      throw new Error(payload.error ? payload.error.message : "İstek başarısız");
+    }
+
+    return payload;
+  }
+
+  function publicFarm() {
+    const { pumpKw, pumpHours, tariffType, habit } = state.farm;
+
+    return { pumpKw, pumpHours, tariffType, habit };
+  }
+
+  async function syncProfile() {
+    if (!state.apiOnline) {
+      return;
+    }
+
+    try {
+      if (!state.user.token) {
+        const session = await api("POST", "/api/auth/verify", { phone: state.user.phone, code: DEMO_CODE });
+
+        state.user.token = session.token;
+      }
+
+      await api("PUT", "/api/me", { name: state.user.name, farm: publicFarm() });
+      saveState();
+    } catch {
+      state.user.token = "";
+    }
+  }
+
   // ---------------------------------------------------------------- hesap
-  function rateOf(hour, tariffType) {
-    return tariffType === "single" ? data.tariff.single : data.tariff[logic.bandOf(hour)];
+  function currentDay() {
+    return data.soil[state.dayIndex];
   }
 
   function dailyPlan() {
     const { farm } = state;
-    const hours = logic.cheapestHours(farm.pumpHours);
+    const prices = data.prices[currentDay().date];
+    const hours = logic.planHours(farm.tariffType, farm.pumpHours, prices);
     const nowHours = logic.habitHours(farm.habit, farm.pumpHours);
-    const planCost = logic.dailyCost(farm.tariffType, hours, farm.pumpKw, data.tariff);
-    const nowCost = logic.dailyCost(farm.tariffType, nowHours, farm.pumpKw, data.tariff);
-    const threeRateCost = logic.dailyCost("three", hours, farm.pumpKw, data.tariff);
+    const planCost = logic.dailyCost(farm.tariffType, hours, farm.pumpKw, data.tariff, prices);
+    const nowCost = logic.dailyCost(farm.tariffType, nowHours, farm.pumpKw, data.tariff, prices);
+    const threeRateCost = logic.dailyCost(
+      "three",
+      logic.cheapestHours(farm.pumpHours),
+      farm.pumpKw,
+      data.tariff,
+    );
 
-    return { hours, nowHours, planCost, nowCost, threeRateCost, saving: nowCost - planCost };
+    return { hours, nowHours, planCost, nowCost, threeRateCost, prices, saving: nowCost - planCost };
   }
 
   function decimal(value) {
     return value.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function whole(value) {
+    return Math.round(value).toLocaleString("tr-TR");
+  }
+
+  function percent(value) {
+    return `%${value.toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`;
+  }
+
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
   }
 
   // ---------------------------------------------------------------- parçalar
@@ -119,21 +211,30 @@
     return `<svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
   }
 
-  function hourStrip(selectedHours, tariffType, reveal) {
+  function hourLabel(hour, tariffType, prices) {
+    if (tariffType === "ptf") {
+      return `${logic.clock(hour)}, PTF ${whole(prices[hour])} TL/MWh`;
+    }
+
+    const band = tariffType === "single" ? "tek zamanlı" : BAND_NAMES[logic.bandOf(hour)];
+
+    return `${logic.clock(hour)}, ${band}, ${decimal(logic.hourlyRates(tariffType, data.tariff)[hour])} TL/kWh`;
+  }
+
+  function hourStrip(selectedHours, tariffType, prices, reveal) {
     const selected = new Set(selectedHours);
-    const highest = data.tariff.peak;
+    const rates = logic.hourlyRates(tariffType, data.tariff, prices);
+    const highest = Math.max(...rates) || 1;
     const order = Array.from({ length: 24 }, (_, index) => (AXIS_START + index) % 24);
     let revealIndex = 0;
 
     const bars = order
       .map((hour) => {
-        const rate = rateOf(hour, tariffType);
         const isOn = selected.has(hour);
-        const band = tariffType === "single" ? "tek fiyat" : BAND_NAMES[logic.bandOf(hour)];
-        const label = `${logic.clock(hour)}, ${band}, kilovatsaati ${decimal(rate)} TL${isOn ? ", pompa çalışıyor" : ""}`;
+        const label = `${hourLabel(hour, tariffType, prices)}${isOn ? ", pompa çalışıyor" : ""}`;
         const delay = isOn ? revealIndex++ : 0;
 
-        return `<button class="bar${isOn ? " on" : ""}" style="--h:${Math.round((rate / highest) * 100)}%;--i:${delay}"
+        return `<button class="bar${isOn ? " on" : ""}" style="--h:${Math.round((rates[hour] / highest) * 100)}%;--i:${delay}"
           data-action="readout" data-label="${label}" aria-label="${label}"></button>`;
       })
       .join("");
@@ -141,7 +242,7 @@
     const rows = order
       .map(
         (hour) =>
-          `<li>${logic.clock(hour)}: ${decimal(rateOf(hour, tariffType))} TL${selected.has(hour) ? ", pompa çalışıyor" : ""}</li>`,
+          `<li>${hourLabel(hour, tariffType, prices)}${selected.has(hour) ? ", pompa çalışıyor" : ""}</li>`,
       )
       .join("");
 
@@ -152,28 +253,17 @@
       <ul class="sr-only">${rows}</ul></div>`;
   }
 
-  function rateLegend() {
-    const items = [
-      ["Gece", data.tariff.night, "22:00-06:00"],
-      ["Gündüz", data.tariff.day, "06:00-17:00"],
-      ["Puant", data.tariff.peak, "17:00-22:00"],
-    ];
-
-    return `<div class="rates">${items
-      .map(
-        ([name, rate, clock]) =>
-          `<div class="rate"><strong>${decimal(rate)} TL</strong><span>${name}</span><span>${clock}</span></div>`,
-      )
-      .join("")}</div>`;
-  }
-
   function tabs() {
     const items = [
       ["plan", "calendar-check", "Plan"],
       ["season", "chart-bar", "Sezon"],
     ];
+    const helper =
+      state.apiOnline && state.user.token
+        ? `<button class="fab" data-action="openAssistant" aria-label="Yardımcıyı aç">${icon("chat-circle-text")}</button>`
+        : "";
 
-    return `<nav class="tabs" aria-label="Ana gezinme">${items
+    return `${helper}<nav class="tabs" aria-label="Ana gezinme">${items
       .map(
         ([screen, iconName, label]) =>
           `<button class="tab" data-action="go" data-screen="${screen}" ${state.screen === screen ? 'aria-current="page"' : ""}>${icon(iconName)}${label}</button>`,
@@ -181,25 +271,73 @@
       .join("")}</nav>`;
   }
 
-  // ---------------------------------------------------------------- ekranlar
+  function errorLine() {
+    return state.error ? `<p class="error" role="alert">${state.error}</p>` : "";
+  }
+
+  // ---------------------------------------------------------------- açılış ve giriş
   function welcomeScreen() {
+    const prices = data.prices[DEFAULT_DAY];
+    const hours = logic.planHours("ptf", 10, prices);
+
     return `
       <main class="screen welcome">
-        <p class="brand">${icon("drop")} Sulama</p>
+        <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Sulama</p>
         <h1>Pompanız hangi saatte çalışsın, biz söyleyelim.</h1>
-        <p class="lead">Elektrik gece ucuz, akşam pahalı. En ucuz saatleri seçer, size tek mesajla bildiririz.</p>
+        <p class="lead">EPİAŞ yarının saatlik elektrik fiyatını (PTF) bugünden açıklar. En ucuz saatleri seçer, size tek mesajla bildiririz.</p>
         <section class="card">
-          ${hourStrip(logic.cheapestHours(10), "three", true)}
-          <p class="demo-line">Yarın pompa: 22:00-08:00</p>
-          ${rateLegend()}
-          <p class="note">Kilovatsaat fiyatı, tarımsal sulama, üç zamanlı tarife.</p>
+          ${hourStrip(hours, "ptf", prices, true)}
+          <p class="demo-line">Yarın pompa: ${logic.rangesText(hours)}</p>
+          <p class="note">${logic.formatDay(DEFAULT_DAY)} günü PTF'si, en ucuz 10 saat. EPDK tarifesindeyseniz gece, gündüz ve puant dilimlerine göre hesaplarız.</p>
         </section>
         <div class="spacer"></div>
         <button class="button" data-action="start">Başlayalım</button>
-        <button class="button text" data-action="skip">Soruları atla</button>
       </main>`;
   }
 
+  function phoneScreen() {
+    return `
+      <main class="screen sign-in">
+        <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Sulama</p>
+        <h1>Telefon numaranızla girin.</h1>
+        <p class="lead">Günlük plan mesajını bu numaraya göndeririz.</p>
+        <label class="field">
+          <span class="field-label">Cep telefonu</span>
+          <input class="input" id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="05XX XXX XX XX"
+            data-draft="phone" value="${escapeHtml(state.draft.phone)}" />
+          <span class="note">Yalnız doğrulama ve plan mesajı için kullanılır.</span>
+        </label>
+        ${errorLine()}
+        <div class="spacer"></div>
+        <div class="footer-actions">
+          <button class="button quiet" data-action="backToWelcome">Geri</button>
+          <button class="button" data-action="sendCode">Kod gönder</button>
+        </div>
+      </main>`;
+  }
+
+  function codeScreen() {
+    return `
+      <main class="screen sign-in">
+        <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Sulama</p>
+        <h1>Size gelen kodu yazın.</h1>
+        <p class="lead">${logic.formatPhone(state.user.phone)} numarasına 6 haneli kod gönderdik.</p>
+        <label class="field">
+          <span class="field-label">Doğrulama kodu</span>
+          <input class="input code" id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6"
+            data-draft="code" value="${escapeHtml(state.draft.code)}" />
+          <span class="note">Gösterim sürümü: SMS gönderilmez, kod her zaman ${DEMO_CODE}.</span>
+        </label>
+        ${errorLine()}
+        <div class="spacer"></div>
+        <div class="footer-actions">
+          <button class="button quiet" data-action="backToPhone">Geri</button>
+          <button class="button" data-action="verifyCode">Doğrula</button>
+        </div>
+      </main>`;
+  }
+
+  // ---------------------------------------------------------------- sorular
   function chipRow(choices, current, field, unit) {
     return `<div class="chips">${choices
       .map(
@@ -214,32 +352,53 @@
       <strong>${title}</strong><span>${detail}</span></button>`;
   }
 
+  function tariffReply() {
+    const { tariffType } = state.farm;
+
+    if (tariffType === "ptf") {
+      return "PTF her saat değişir. EPİAŞ yarının fiyatını bir gün önceden açıklar; planı o fiyattan çıkarırız.";
+    }
+
+    if (tariffType === "three") {
+      return `EPDK tarifesinde gece ${decimal(data.tariff.night)} TL, puantta ${decimal(data.tariff.peak)} TL. Saat seçimi faturanızı değiştirir.`;
+    }
+
+    return `Tek zamanlıda her saat ${decimal(data.tariff.single)} TL. Üç zamanlıda gece ${decimal(data.tariff.night)} TL.`;
+  }
+
   function questionStep() {
     const { farm } = state;
-    const plan = dailyPlan();
 
     if (state.step === 0) {
+      return `
+        <h1>Size nasıl hitap edelim?</h1>
+        <label class="field">
+          <span class="field-label">Adınız</span>
+          <input class="input" id="name" type="text" autocomplete="given-name" maxlength="24" data-draft="name"
+            value="${escapeHtml(state.draft.name)}" />
+        </label>
+        ${errorLine()}`;
+    }
+
+    if (state.step === 1) {
       return `
         <h1>Pompanız kaç kilovat?</h1>
         ${chipRow(PUMP_KW_CHOICES, farm.pumpKw, "pumpKw", "kilovat")}
         <p class="field-label">Günde kaç saat çalışıyor?</p>
         ${chipRow(PUMP_HOUR_CHOICES, farm.pumpHours, "pumpHours", "saat")}
-        <p class="reply">${farm.pumpKw} kilovatlık pompa ${farm.pumpHours} saatte ${(farm.pumpKw * farm.pumpHours).toLocaleString("tr-TR")} kilovatsaat elektrik harcar.</p>`;
+        <p class="reply">${farm.pumpKw} kW pompa ${farm.pumpHours} saatte ${whole(farm.pumpKw * farm.pumpHours)} kWh elektrik harcar.</p>`;
     }
 
-    if (state.step === 1) {
+    if (state.step === 2) {
       const choice = farm.tariffKnown ? farm.tariffType : "unknown";
-      const reply =
-        farm.tariffType === "single"
-          ? `Tek zamanlıda her saat ${decimal(data.tariff.single)} TL. Üç zamanlıda gece ${decimal(data.tariff.night)} TL.`
-          : `Gece ${decimal(data.tariff.night)} TL, puantta ${decimal(data.tariff.peak)} TL. Saat seçimi faturanızı değiştirir.`;
 
       return `
-        <h1>Faturanızda hangi tarife yazıyor?</h1>
-        ${optionCard("tariff", "single", "Tek zamanlı", "Günün her saati aynı fiyat", choice)}
-        ${optionCard("tariff", "three", "Üç zamanlı", "Gündüz, puant ve gece ayrı fiyat", choice)}
+        <h1>Hangi tarifedesiniz?</h1>
+        ${optionCard("tariff", "single", "EPDK tek zamanlı", "Günün her saati aynı fiyat", choice)}
+        ${optionCard("tariff", "three", "EPDK üç zamanlı", "Gündüz, puant ve gece ayrı fiyat", choice)}
+        ${optionCard("tariff", "ptf", "PTF'ye endeksli sözleşme", "EPİAŞ saatlik piyasa fiyatı", choice)}
         ${optionCard("tariff", "unknown", "Bilmiyorum", "Tek zamanlı sayarız, sonra değiştirirsiniz", choice)}
-        <p class="reply">${reply}</p>`;
+        <p class="reply">${tariffReply()}</p>`;
     }
 
     return `
@@ -247,44 +406,48 @@
       ${optionCard("habit", "night", "Gece", "22:00'den sonra", farm.habit)}
       ${optionCard("habit", "day", "Gündüz", "08:00'den sonra", farm.habit)}
       ${optionCard("habit", "evening", "Akşam", "14:00'ten sonra", farm.habit)}
-      <p class="reply">Bu saatlerde günlük elektrik ${logic.formatLira(plan.nowCost)} tutuyor.</p>`;
+      <p class="reply">Bu saatlerde günlük elektrik ${logic.formatLira(dailyPlan().nowCost)} tutuyor.</p>`;
   }
 
   function questionsScreen() {
-    const progress = [0, 1, 2]
-      .map((index) => `<i class="${index <= state.step ? "done" : ""}"></i>`)
-      .join("");
+    const progress = Array.from(
+      { length: QUESTION_COUNT },
+      (_, index) => `<i class="${index <= state.step ? "done" : ""}"></i>`,
+    ).join("");
 
     return `
       <main class="screen questions">
-        <div class="progress" role="img" aria-label="Soru ${state.step + 1}, toplam 3">${progress}</div>
-        <p class="note">Soru ${state.step + 1} / 3</p>
+        <div class="progress" role="img" aria-label="Soru ${state.step + 1}, toplam ${QUESTION_COUNT}">${progress}</div>
+        <p class="note">Soru ${state.step + 1} / ${QUESTION_COUNT}</p>
         ${questionStep()}
         <div class="spacer"></div>
         <div class="footer-actions">
-          <button class="button quiet" data-action="back">Geri</button>
-          <button class="button" data-action="next">${state.step === 2 ? "Planımı göster" : "Devam"}</button>
+          <button class="button quiet" data-action="back" ${state.step === 0 ? "disabled" : ""}>Geri</button>
+          <button class="button" data-action="next">${state.step === QUESTION_COUNT - 1 ? "Planımı göster" : "Devam"}</button>
         </div>
       </main>`;
   }
 
+  // ---------------------------------------------------------------- plan
   function heroBlock(plan) {
     const { farm } = state;
 
     if (farm.tariffType === "single") {
       return `
         <section class="hero">
-          <p class="statement">Bugünkü tarifenizde saat fark etmiyor.</p>
-          <p>Günlük elektrik ${logic.formatLira(plan.planCost)}. Üç zamanlı tarifede aynı su ${logic.rangesText(plan.hours)} arasında ${logic.formatLira(plan.threeRateCost)} tutar.</p>
+          <p class="statement">Tek zamanlı tarifede saat fark etmiyor.</p>
+          <p>Günlük elektrik ${logic.formatLira(plan.planCost)}. EPDK üç zamanlı tarifede aynı su 22:00'den başlayarak ${logic.formatLira(plan.threeRateCost)} tutar.</p>
           <button class="button" data-action="go" data-screen="season">Sezon hesabını gör</button>
         </section>`;
     }
 
-    const extra = farm.pumpHours - logic.BAND_HOURS.night;
-    const detail =
-      extra > 0
-        ? `${farm.pumpHours} saat. Önce gece dilimi, kalan ${extra} saat sabah.`
-        : `${farm.pumpHours} saat, tamamı gece diliminde.`;
+    let detail = `${farm.pumpHours} saat, tamamı gece diliminde.`;
+
+    if (farm.tariffType === "ptf") {
+      detail = `EPİAŞ'ın açıkladığı PTF'ye göre günün en ucuz ${farm.pumpHours} saati.`;
+    } else if (farm.pumpHours > logic.BAND_HOURS.night) {
+      detail = `${farm.pumpHours} saat. Önce gece dilimi, kalan ${farm.pumpHours - logic.BAND_HOURS.night} saat sabah.`;
+    }
 
     return `
       <section class="hero">
@@ -302,7 +465,7 @@
 
     const second =
       plan.saving >= 1
-        ? `<div><strong>${logic.formatLira(plan.saving)}</strong><span>${HABIT_NAMES[farm.habit].toLowerCase()} saatlerinize göre az</span></div>`
+        ? `<div><strong>${logic.formatLira(plan.saving)}</strong><span>${HABIT_NAMES[farm.habit]} saatlerinize göre az</span></div>`
         : `<div><strong>Hazırsınız</strong><span>zaten en ucuz saatlerdesiniz</span></div>`;
 
     return `
@@ -311,6 +474,39 @@
           <div><strong>${logic.formatLira(plan.planCost)}</strong><span>bu planla günlük elektrik</span></div>
           ${second}
         </div>
+      </section>`;
+  }
+
+  function forecastCard() {
+    const { farm } = state;
+
+    if (farm.tariffType !== "ptf") {
+      return "";
+    }
+
+    const rows = data.soil
+      .slice(state.dayIndex + 1, state.dayIndex + 1 + FORECAST_DAYS)
+      .filter((day) => data.forecastRanking[day.date])
+      .map((day) => {
+        const predicted = data.forecastRanking[day.date].slice(0, farm.pumpHours);
+        const actual = logic.cheapestMarketHours(data.prices[day.date], farm.pumpHours);
+
+        return `<li><span class="forecast-day">${logic.formatDayShort(day.date)}</span>
+          <span class="forecast-hours">${logic.rangesText(predicted)}</span>
+          <span class="forecast-hit">${logic.overlapCount(predicted, actual)}/${farm.pumpHours}</span></li>`;
+      })
+      .join("");
+
+    if (!rows) {
+      return "";
+    }
+
+    return `
+      <section class="card">
+        <p class="card-title">${icon("chart-line-up")} Sonraki günler: model tahmini</p>
+        <p class="note">Yarından sonrası için PTF henüz açıklanmadı. LightGBM modeli, önceki yılların fiyatlarından en ucuz saatleri tahmin eder.</p>
+        <ul class="forecast">${rows}</ul>
+        <p class="note">Sağdaki sayı, geçmiş veride tahminin tuttuğu saat. Sezon ortalaması 10 saatte 8,2.</p>
       </section>`;
   }
 
@@ -338,7 +534,7 @@
         <p class="soil-status">${status}</p>
         <p>${detail}${rain}</p>
         ${meter}
-        <p class="note">Örnek parsel. Konya, şeker pancarı; toprak su dengesi modelinin tahmini.</p>
+        <p class="note">Örnek parsel. Konya, şeker pancarı; FAO-56 toprak su dengesi modelinin tahmini.</p>
       </section>`;
   }
 
@@ -355,39 +551,66 @@
         <p class="card-title">${icon("moon-stars")} Size gidecek mesaj</p>
         <p class="message" id="message">${text}</p>
         <button class="button quiet" data-action="copy">${icon("copy")} Mesajı kopyala</button>
-        <p class="note">Hazır şablon. Mesajı yapay zekâyla yazdırma sonraki adım.</p>
+        <p class="note">Hazır şablon. Sorularınız için sağ alttaki yardımcıyı kullanın.</p>
       </section>`;
   }
 
   function planScreen() {
     const plan = dailyPlan();
-    const day = data.soil[state.dayIndex];
+    const day = currentDay();
+    const greeting = state.user.name ? `Merhaba, ${escapeHtml(state.user.name)}` : "Merhaba";
 
     return `
       <main class="screen plan">
+        <div class="greeting-row">
+          <div><h1 class="greeting">${greeting}</h1><p class="note">${TARIFF_NAMES[state.farm.tariffType]}, ${state.farm.pumpKw} kW</p></div>
+          <button class="icon-button" data-action="sheet" data-sheet="settings" aria-label="Ayarlar">${icon("sliders-horizontal")}</button>
+        </div>
         <div class="day-row">
           <button class="icon-button" data-action="day" data-step="-1" aria-label="Önceki gün" ${state.dayIndex === 0 ? "disabled" : ""}>${icon("caret-left")}</button>
           <div class="day-label"><strong>${logic.formatDay(day.date)}</strong><span>gösterim günü</span></div>
           <button class="icon-button" data-action="day" data-step="1" aria-label="Sonraki gün" ${state.dayIndex === data.soil.length - 1 ? "disabled" : ""}>${icon("caret-right")}</button>
-          <button class="icon-button" data-action="sheet" data-sheet="settings" aria-label="Ayarlar">${icon("sliders-horizontal")}</button>
         </div>
         ${heroBlock(plan)}
         ${moneyCard(plan)}
-        <section class="card">${hourStrip(plan.hours, state.farm.tariffType, false)}</section>
+        <section class="card">${hourStrip(plan.hours, state.farm.tariffType, plan.prices, false)}</section>
+        ${forecastCard()}
         ${soilCard(day)}
         ${messageCard(plan, day)}
       </main>
       ${tabs()}`;
   }
 
+  // ---------------------------------------------------------------- sezon
+  function seasonTakeaway(options, currentKey) {
+    const current = options.find((option) => option.key === currentKey);
+    const sameGroup = options.filter(
+      (option) => option.group === current.group && !option.key.toLowerCase().includes("pond"),
+    );
+    const bestInGroup = sameGroup.reduce((a, b) => (b.cost < a.cost ? b : a));
+
+    if (current.cost - bestInGroup.cost <= 1) {
+      return "Tarifenizde zaten en ucuz saatlerdesiniz.";
+    }
+
+    if (current.group === "ptf") {
+      return `PTF sözleşmenizde en ucuz saatlere geçerseniz sezonda ${logic.formatLira(current.cost - bestInGroup.cost)} az ödersiniz.`;
+    }
+
+    const nightFirst = options.find((option) => option.key === "nightFirst");
+
+    return `EPDK üç zamanlı tarifede gece sularsanız sezonda ${logic.formatLira(current.cost - nightFirst.cost)} az ödersiniz.`;
+  }
+
   function seasonScreen() {
     const { farm } = state;
-    const { options, currentKey } = logic.seasonOptions(farm, data.tariff, data.seasonDays);
+    const { options, currentKey } = logic.seasonOptions(farm, data.tariff, data.seasonDays, data.prices);
     const highest = Math.max(...options.map((option) => option.cost));
     const best = options.reduce((a, b) => (b.cost < a.cost ? b : a));
-    const current = options.find((option) => option.key === currentKey);
     const nightFirst = options.find((option) => option.key === "nightFirst");
     const pond = options.find((option) => option.key === "pond");
+    const previous = data.previousSeason;
+    const backtest = data.forecastBacktest;
 
     const rows = options
       .map((option) => {
@@ -407,23 +630,30 @@
       })
       .join("");
 
-    let takeaway = "Zaten en ucuz saatlerdesiniz.";
-
-    if (current.cost - nightFirst.cost > 1) {
-      takeaway = `Üç zamanlı tarifede gece sularsanız sezonda ${logic.formatLira(current.cost - nightFirst.cost)} az ödersiniz.`;
-    }
-
     const pondNote = pond
-      ? `<p>Havuzunuz olursa aynı su 8 gece saatine sığar: ${logic.formatLira(nightFirst.cost - pond.cost)} daha. Bunun için yaklaşık ${logic.pondPumpKw(farm.pumpKw, farm.pumpHours)} kilovatlık pompa gerekir.</p>`
+      ? `<p>Havuzla aynı su 8 gece saatine sığar: sezonda ${logic.formatLira(nightFirst.cost - pond.cost)} daha. Bunun için yaklaşık ${logic.pondPumpKw(farm.pumpKw, farm.pumpHours)} kW pompa gerekir.</p>`
       : "";
 
     return `
       <main class="screen season">
         <h1>Aynı su, sezonda kaça mal olur?</h1>
-        <p class="note">${farm.pumpKw} kilovat pompa, günde ${farm.pumpHours} saat, ${data.seasonDays} gün. Yalnız enerji bedeli, vergiler hariç.</p>
+        <p class="note">${farm.pumpKw} kW pompa, günde ${farm.pumpHours} saat, ${data.seasonDays} gün. ${data.season} sezonu, yalnız enerji bedeli, vergiler hariç.</p>
         <section class="card options">${rows}</section>
-        <p class="takeaway">${takeaway}</p>
+        <p class="takeaway">${seasonTakeaway(options, currentKey)}</p>
         ${pondNote}
+        <section class="card">
+          <p class="card-title">${icon("info")} PTF sözleşmesi her yıl kazandırmıyor</p>
+          <p>${previous.year} sezonunda en ucuz saatlerle PTF ${logic.formatLira(previous.marketSmartTl)}, EPDK gece tarifesi ${logic.formatLira(previous.regulatedNightTl)} tuttu (75 kW, 10 saat). Tedarikçi payı bu hesapta yok.</p>
+        </section>
+        <section class="card">
+          <p class="card-title">${icon("chart-line-up")} Sezon öncesi tahmin modeli</p>
+          <div class="money three">
+            <div><strong>${percent(backtest.model)}</strong><span>model, bir yıl önceden</span></div>
+            <div><strong>${percent(backtest.knownPrice)}</strong><span>fiyat bilinerek</span></div>
+            <div><strong>${percent(backtest.lastYearRule)}</strong><span>geçen yılın profili</span></div>
+          </div>
+          <p class="note">PTF sözleşmesinde gece pompalamaya göre ${data.season} tasarrufu. Model (LightGBM) yalnız önceki yılların verisiyle eğitildi; basit kuralı az farkla geçiyor.</p>
+        </section>
         <button class="link-row" data-action="sheet" data-sheet="coop">${icon("users-three")}<span><strong>Kooperatif sırası</strong><small>Çok pompayı trafo sınırına göre sıraya koyar</small></span>${icon("caret-right")}</button>
         <button class="link-row" data-action="sheet" data-sheet="method">${icon("info")}<span><strong>Nasıl hesapladık</strong><small>Kaynaklar ve sınırlar</small></span>${icon("caret-right")}</button>
       </main>
@@ -431,9 +661,45 @@
   }
 
   // ---------------------------------------------------------------- sayfalar
+  function assistantBody() {
+    const { chat } = state;
+    const turns = chat.turns
+      .map((turn) => {
+        const action = turn.action
+          ? `<button class="button quiet small" data-action="applySuggestion" data-turn="${turn.id}">${escapeHtml(turn.action.label)}</button>`
+          : "";
+        const source = turn.engine
+          ? `<span class="note">${turn.engine === "claude" ? "Yapay zekâ yanıtı" : "Hazır yanıt"}</span>`
+          : "";
+
+        return `<div class="bubble ${turn.role}"><p>${escapeHtml(turn.text)}</p>${action}${source}</div>`;
+      })
+      .join("");
+    const chips = chat.suggestions
+      .map(
+        (text) =>
+          `<button class="chip ask" data-action="ask" data-text="${escapeHtml(text)}">${escapeHtml(text)}</button>`,
+      )
+      .join("");
+
+    return `
+      <h2>Yardımcı</h2>
+      <div class="chat" id="chat">${turns}${chat.waiting ? '<p class="note">Yazıyor...</p>' : ""}</div>
+      <div class="ask-row">${chips}</div>
+      <div class="composer">
+        <input class="input" id="question" type="text" maxlength="500" placeholder="Sorunuzu yazın" data-draft="question"
+          aria-label="Sorunuz" value="${escapeHtml(state.draft.question)}" />
+        <button class="icon-button send" data-action="send" aria-label="Gönder">${icon("paper-plane-right")}</button>
+      </div>`;
+  }
+
   function sheetBody() {
+    if (state.sheet === "assistant") {
+      return assistantBody();
+    }
+
     if (state.sheet === "settings") {
-      const { farm } = state;
+      const { farm, user } = state;
       const themeButtons = THEMES.map(
         ([value, label]) =>
           `<button class="chip" data-action="theme" data-value="${value}" aria-pressed="${state.theme === value}">${label}</button>`,
@@ -441,10 +707,12 @@
 
       return `
         <h2>Ayarlar</h2>
-        <p>${farm.pumpKw} kilovat pompa, günde ${farm.pumpHours} saat. ${farm.tariffType === "single" ? "Tek zamanlı" : "Üç zamanlı"} tarife, ${HABIT_NAMES[farm.habit].toLowerCase()} çalışıyor.</p>
+        <p>${escapeHtml(user.name || "Misafir")}${user.phone ? `, ${logic.formatPhone(user.phone)}` : ""}</p>
+        <p>${farm.pumpKw} kW pompa, günde ${farm.pumpHours} saat. ${TARIFF_NAMES[farm.tariffType]}, ${HABIT_NAMES[farm.habit]} çalışıyor.</p>
         <button class="button quiet" data-action="restart">Soruları yeniden yanıtla</button>
         <p class="field-label">Görünüm</p>
-        <div class="segmented">${themeButtons}</div>`;
+        <div class="segmented">${themeButtons}</div>
+        <button class="button text" data-action="signOut">Çıkış yap</button>`;
     }
 
     if (state.sheet === "coop") {
@@ -457,11 +725,12 @@
     return `
       <h2>Nasıl hesapladık</h2>
       <ul>
-        <li>Fiyatlar: ${data.tariff.source}.</li>
+        <li>EPDK tarifesi: ${data.tariff.source}.</li>
+        <li>PTF: EPİAŞ Şeffaflık Platformu, gün öncesi piyasası saatlik fiyatı, ${data.season} sulama sezonu (${data.seasonDays} gün, 15 Nisan - 30 Eylül).</li>
+        <li>Tahmin modeli: LightGBM, yalnız önceki yılların PTF verisiyle eğitildi; ${data.season} sezonu sınama yılıdır.</li>
         <li>Tarla durumu: ${data.soilModel}. Tarlada ölçümle doğrulanmadı.</li>
-        <li>Sezon ${data.seasonDays} gün (15 Nisan - 30 Eylül). Dağıtım bedeli ve vergiler saate göre değişmez, hesaba katılmadı.</li>
-        <li>Saatlik piyasa fiyatına bağlı sözleşmeler ayrı incelendi: ${data.season} sezonunda gece tarifesinden biraz ucuz, bir önceki sezonda yaklaşık iki katıydı. Bu yüzden öneriler düzenlenmiş tarifeye dayanır.</li>
-        <li>Uygulama pompayı açıp kapatmaz, yalnız önerir.</li>
+        <li>Dağıtım bedeli ve vergiler saate göre değişmez, hesaba katılmadı. PTF sözleşmesinde tedarikçi payı da yok.</li>
+        <li>Uygulama pompayı açıp kapatmaz, yalnız önerir. Giriş kodu gösterim amaçlı sabittir.</li>
       </ul>`;
   }
 
@@ -472,7 +741,7 @@
 
     return `
       <div class="sheet-backdrop" data-action="close">
-        <section class="sheet" role="dialog" aria-modal="true">
+        <section class="sheet${state.sheet === "assistant" ? " tall" : ""}" role="dialog" aria-modal="true">
           <div class="sheet-head"><span></span><button class="icon-button" data-action="close" aria-label="Kapat">${icon("x")}</button></div>
           ${sheetBody()}
         </section>
@@ -486,6 +755,8 @@
   // ---------------------------------------------------------------- çizim ve olaylar
   const SCREENS = {
     welcome: welcomeScreen,
+    phone: phoneScreen,
+    code: codeScreen,
     questions: questionsScreen,
     plan: planScreen,
     season: seasonScreen,
@@ -496,6 +767,12 @@
 
     applyTheme();
     root.innerHTML = screen() + sheet() + toast();
+
+    const chat = document.getElementById("chat");
+
+    if (chat) {
+      chat.scrollTop = chat.scrollHeight;
+    }
   }
 
   function showToast(text) {
@@ -514,34 +791,155 @@
       farm[field] = Number(value);
     } else if (field === "tariff") {
       farm.tariffKnown = value !== "unknown";
-      farm.tariffType = value === "three" ? "three" : "single";
+      farm.tariffType = value === "unknown" ? "single" : value;
     } else {
       farm.habit = value;
     }
   }
 
+  function nextQuestion() {
+    if (state.step === 0) {
+      const name = state.draft.name.trim();
+
+      if (!name) {
+        state.error = "Adınızı yazın.";
+
+        return;
+      }
+
+      state.user.name = name;
+    }
+
+    if (state.step === QUESTION_COUNT - 1) {
+      state.screen = "plan";
+      state.chat.loaded = false;
+      syncProfile().then(render);
+    } else {
+      state.step += 1;
+    }
+  }
+
+  // ---------------------------------------------------------------- yardımcı
+  function addTurn(role, text, extra) {
+    state.chat.turns.push({ id: state.chat.turns.length, role, text, ...extra });
+  }
+
+  async function openAssistant() {
+    state.sheet = "assistant";
+    render();
+
+    if (state.chat.loaded) {
+      return;
+    }
+
+    try {
+      const starters = await api("GET", `/api/assistant/starters?date=${currentDay().date}`);
+
+      state.chat.turns = [];
+      addTurn("assistant", starters.greeting);
+      state.chat.suggestions = starters.suggestions;
+      state.chat.loaded = true;
+    } catch (error) {
+      addTurn("assistant", `Yardımcıya ulaşılamadı. ${error.message}`);
+    }
+
+    render();
+  }
+
+  async function ask(text) {
+    const message = text.trim();
+
+    if (!message || state.chat.waiting) {
+      return;
+    }
+
+    const history = state.chat.turns.map((turn) => ({ role: turn.role, text: turn.text }));
+
+    addTurn("user", message);
+    state.draft.question = "";
+    state.chat.waiting = true;
+    state.chat.suggestions = [];
+    render();
+
+    try {
+      const answer = await api("POST", "/api/assistant", { message, history, date: currentDay().date });
+
+      addTurn("assistant", answer.reply, { action: answer.action, engine: answer.engine });
+      state.chat.suggestions = answer.suggestions;
+    } catch (error) {
+      addTurn("assistant", `Cevap alınamadı. ${error.message}`);
+    }
+
+    state.chat.waiting = false;
+    render();
+  }
+
+  function applySuggestion(turnId) {
+    const { action } = state.chat.turns[turnId];
+
+    state.sheet = null;
+
+    if (action.type === "navigate") {
+      state.screen = action.screen;
+    } else if (action.type === "showDay") {
+      const index = data.soil.findIndex((day) => day.date === action.date);
+
+      state.screen = "plan";
+      state.dayIndex = index >= 0 ? index : state.dayIndex;
+    } else if (action.type === "updateFarm") {
+      Object.assign(state.farm, action.farm, { tariffKnown: true });
+      state.chat.loaded = false;
+      syncProfile();
+      saveState();
+      showToast("Ayar güncellendi");
+
+      return;
+    }
+
+    saveState();
+    render();
+  }
+
   const ACTIONS = {
     start() {
+      state.screen = state.user.signedIn ? "questions" : "phone";
+      state.step = 0;
+    },
+    backToWelcome() {
+      state.screen = "welcome";
+    },
+    backToPhone() {
+      state.screen = "phone";
+    },
+    sendCode() {
+      const phone = logic.normalizePhone(state.draft.phone);
+
+      if (!phone) {
+        state.error = "Numarayı 05XX XXX XX XX biçiminde yazın.";
+
+        return;
+      }
+
+      state.user.phone = phone;
+      state.draft.code = "";
+      state.screen = "code";
+    },
+    verifyCode() {
+      if (state.draft.code.trim() !== DEMO_CODE) {
+        state.error = "Kod eşleşmedi. Yeniden deneyin.";
+
+        return;
+      }
+
+      state.user.signedIn = true;
+      state.user.token = "";
       state.screen = "questions";
       state.step = 0;
     },
-    skip() {
-      state.screen = "plan";
-    },
     back() {
-      if (state.step === 0) {
-        state.screen = "welcome";
-      } else {
-        state.step -= 1;
-      }
+      state.step = Math.max(0, state.step - 1);
     },
-    next() {
-      if (state.step === 2) {
-        state.screen = "plan";
-      } else {
-        state.step += 1;
-      }
-    },
+    next: nextQuestion,
     set(target) {
       setAnswer(target.dataset.field, target.dataset.value);
     },
@@ -553,6 +951,7 @@
         0,
         Math.min(data.soil.length - 1, state.dayIndex + Number(target.dataset.step)),
       );
+      state.chat.loaded = false;
     },
     sheet(target) {
       state.sheet = target.dataset.sheet;
@@ -568,7 +967,41 @@
       state.screen = "questions";
       state.step = 0;
     },
+    signOut() {
+      state.sheet = null;
+      state.user = { phone: "", name: "", signedIn: false, token: "" };
+      state.draft = { phone: "", code: "", name: "", question: "" };
+      state.chat = { turns: [], suggestions: [], waiting: false, loaded: false };
+      state.screen = "welcome";
+    },
   };
+
+  const ASYNC_ACTIONS = {
+    openAssistant,
+    send() {
+      return ask(state.draft.question);
+    },
+    ask(target) {
+      return ask(target.dataset.text);
+    },
+    applySuggestion(target) {
+      applySuggestion(Number(target.dataset.turn));
+    },
+  };
+
+  root.addEventListener("input", (event) => {
+    const field = event.target.dataset.draft;
+
+    if (field) {
+      state.draft[field] = event.target.value;
+    }
+  });
+
+  root.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.id === "question") {
+      ask(state.draft.question);
+    }
+  });
 
   root.addEventListener("click", (event) => {
     const target = event.target.closest("[data-action]");
@@ -603,11 +1036,38 @@
       return;
     }
 
+    if (ASYNC_ACTIONS[action]) {
+      ASYNC_ACTIONS[action](target);
+
+      return;
+    }
+
+    state.error = null;
     ACTIONS[action](target);
     saveState();
     render();
+
+    const firstInput = root.querySelector(".screen .input");
+
+    if (firstInput) {
+      firstInput.focus();
+    }
   });
 
   loadState();
   render();
+
+  if (location.protocol.startsWith("http")) {
+    fetch("/health")
+      .then((response) => response.json())
+      .then((health) => {
+        state.apiOnline = Boolean(health.ok);
+
+        return state.user.signedIn && state.user.name ? syncProfile() : null;
+      })
+      .then(render)
+      .catch(() => {
+        state.apiOnline = false;
+      });
+  }
 })();

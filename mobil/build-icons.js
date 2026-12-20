@@ -17,6 +17,9 @@ const ICONS = [
   "info",
   "x",
   "users-three",
+  "chart-line-up",
+  "chat-circle-text",
+  "paper-plane-right",
 ];
 const SOURCE_DIR = path.join(__dirname, "node_modules", "@phosphor-icons", "core", "assets", "regular");
 
