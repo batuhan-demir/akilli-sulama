@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+
+import { createApp } from "../src/app.js";
+import { config } from "../src/config.js";
+
+const usersFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sulama-")), "users.json");
+const FARM = { pumpKw: 75, pumpHours: 10, tariffType: "ptf", habit: "night" };
+let server;
+let base;
+let token;
+
+async function call(method, url, body, bearer = token) {
+  const response = await fetch(base + url, {
+    method,
+    headers: { "content-type": "application/json", ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  return { status: response.status, body: await response.json() };
+}
+
+before(async () => {
+  server = createApp({
+    ...config,
+    usersFile,
+    assistantEngine: "rules",
+    authRateLimit: { windowMs: 60_000, limit: 1000 },
+  }).listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+after(() => server.close());
+
+test("meta shows the demo day without signing in", async () => {
+  const { status, body } = await call("GET", "/api/meta", null, null);
+
+  assert.equal(status, 200);
+  assert.equal(body.demo.hourly.length, 24);
+  assert.equal(body.demo.rangesText, "06:00-14:00 ve 15:00-17:00");
+});
+
+test("an invalid phone number and a wrong code are rejected", async () => {
+  assert.equal(
+    (await call("POST", "/api/auth/code", { phone: "0212 123 45 67" }, null)).body.error.code,
+    "invalid_phone",
+  );
+
+  const wrong = await call("POST", "/api/auth/verify", { phone: "0532 123 45 67", code: "000000" }, null);
+
+  assert.equal(wrong.status, 401);
+  assert.equal(wrong.body.error.code, "invalid_code");
+});
+
+test("the demo code signs the farmer in", async () => {
+  const code = await call("POST", "/api/auth/code", { phone: "0532 123 45 67" }, null);
+  const verify = await call("POST", "/api/auth/verify", { phone: code.body.phone, code: "123456" }, null);
+
+  assert.equal(code.body.phoneLabel, "0532 123 45 67");
+  assert.equal(verify.status, 200);
+  assert.equal(verify.body.user.onboarded, false);
+  token = verify.body.token;
+});
+
+test("protected routes refuse a missing or forged token", async () => {
+  assert.equal((await call("GET", "/api/plan", null, null)).status, 401);
+  assert.equal((await call("GET", "/api/plan", null, `${token}x`)).status, 401);
+});
+
+test("the profile is validated and saved", async () => {
+  const bad = await call("PUT", "/api/me", { name: "Ahmet", farm: { ...FARM, pumpHours: 40 } });
+  const saved = await call("PUT", "/api/me", {
+    name: " Ahmet<script> ",
+    farm: { ...FARM, extra: "ignored" },
+  });
+
+  assert.equal(bad.body.error.code, "invalid_pump_hours");
+  assert.equal(saved.body.name, "Ahmetscript");
+  assert.deepEqual(saved.body.farm, FARM);
+  assert.equal(saved.body.onboarded, true);
+});
+
+test("the hourly-contract plan uses the real market price and the model forecast", async () => {
+  const { body } = await call("GET", "/api/plan?date=2026-07-17");
+
+  assert.equal(body.statement, "Pompayı 06:00-14:00 ve 15:00-17:00 arasında çalıştırın.");
+  assert.equal(body.hourly.filter((hour) => hour.on).length, 10);
+  assert.ok(body.saving > 0);
+  assert.equal(body.soil.status, "Bugün sulama günü");
+  assert.equal(body.forecast.items.length, 5);
+  assert.ok(body.forecast.items.every((item) => item.hits >= 0 && item.hits <= 10));
+  assert.equal(body.previousDay, "2026-07-16");
+});
+
+test("unknown and malformed days are rejected", async () => {
+  assert.equal((await call("GET", "/api/plan?date=2026-12-01")).body.error.code, "unknown_day");
+  assert.equal((await call("GET", "/api/plan?date=17.07.2026")).body.error.code, "invalid_date");
+});
+
+test("season costs match the analyses", async () => {
+  const { body } = await call("GET", "/api/season");
+  const cost = Object.fromEntries(body.options.map((option) => [option.key, Math.round(option.cost)]));
+
+  assert.equal(cost.single, 295814);
+  assert.equal(cost.nightFirst, 152298);
+  assert.equal(cost.market, 144099);
+  assert.equal(body.options.find((option) => option.current).key, "marketHabit");
+  assert.equal(body.backtest.model, 38.5);
+});
+
+test("the live forecast covers days that have no published price yet", async () => {
+  const { body } = await call("GET", "/api/forecast");
+
+  assert.equal(body.items.length, 7);
+  assert.ok(body.items.every((item) => item.hits === null && item.hours.length === 10));
+});
+
+test("a regulated three-rate farmer gets the night block and no forecast", async () => {
+  await call("PUT", "/api/me", { name: "Ahmet", farm: { ...FARM, tariffType: "three", habit: "evening" } });
+
+  const { body } = await call("GET", "/api/plan?date=2026-07-07");
+
+  assert.equal(body.rangesText, "22:00-08:00");
+  assert.equal(Math.round(body.saving), 1365);
+  assert.equal(body.forecast, null);
+  assert.equal(body.soil.irrigate, false);
+});
+
+test("the assistant greets by name with an insight from the farmer's own figures", async () => {
+  await call("PUT", "/api/me", { name: "Ahmet", farm: { ...FARM, tariffType: "three", habit: "evening" } });
+
+  const { body } = await call("GET", "/api/assistant/starters?date=2026-07-17");
+
+  assert.match(body.greeting, /^Merhaba Ahmet\. 17 Temmuz Cuma planınız hazır\./);
+  assert.match(body.greeting, /sezonda [\d.]+ TL fazla ödüyorsunuz/);
+  assert.equal(body.suggestions.length, 3);
+});
+
+test("the assistant answers from the calculation engine when no model is configured", async () => {
+  const pond = await call("POST", "/api/assistant", {
+    message: "Havuz yaptırsam ne kazanırım?",
+    date: "2026-07-17",
+  });
+  const field = await call("POST", "/api/assistant", {
+    message: "Bugün sulamalı mıyım?",
+    date: "2026-07-17",
+  });
+
+  assert.equal(pond.body.engine, "rules");
+  assert.match(pond.body.reply, /Havuzla aynı su 8 gece saatine sığar/);
+  assert.deepEqual(pond.body.action, { type: "navigate", screen: "season", label: "Sezon hesabını aç" });
+  assert.match(field.body.reply, /^Bugün sulama günü/);
+  assert.equal(field.body.suggestions.length, 3);
+});
+
+test("assistant requests are validated", async () => {
+  assert.equal((await call("POST", "/api/assistant", { message: "" })).body.error.code, "invalid_message");
+  assert.equal(
+    (await call("POST", "/api/assistant", { message: "x".repeat(501) })).body.error.code,
+    "invalid_message",
+  );
+});
