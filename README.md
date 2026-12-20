@@ -76,7 +76,7 @@ ortam değişkenini tanımlayın. Tanımlı değilse panel hazır şablonu kulla
 
 ## Mobil uygulama, API ve yardımcı
 
-**Canlı:** https://noriaa.vercel.app (giriş kodu `123456`). Bilgisayarda web paneli, telefonda mobil görünüm açılır.
+**Canlı:** https://noriaa.vercel.app (giriş kodu `123456`). Bilgisayarda web paneli, telefonda mobil görünüm açılır. Android uygulaması: https://noriaa.vercel.app/noria.apk (20 MB, arm64).
 
 | Parça | Klasör | Ne yapar |
 |---|---|---|
