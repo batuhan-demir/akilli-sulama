@@ -241,8 +241,7 @@ Future<void> _loadFonts() async {
   );
   final root = Uri.parse((phosphor as Map)['rootUri'] as String).toFilePath();
 
-  await load('Inter', 'assets/fonts/Inter.ttf');
-  await load('Newsreader', 'assets/fonts/Newsreader.ttf');
+  await load('Commissioner', 'assets/fonts/Commissioner.ttf');
   await load(
     'packages/phosphor_flutter/PhosphorRegular',
     '$root/lib/fonts/Phosphor.ttf',

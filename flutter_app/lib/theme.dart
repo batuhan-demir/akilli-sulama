@@ -70,7 +70,7 @@ TextStyle sans(
   bool tabular = false,
 }) {
   return TextStyle(
-    fontFamily: 'Inter',
+    fontFamily: 'Commissioner',
     fontSize: size,
     fontWeight: _weight(weight),
     fontVariations: [FontVariation('wght', weight.toDouble())],
@@ -84,20 +84,13 @@ TextStyle sans(
 // Bitişik harfler kapalı: Türkçede "fi" noktasız görünüyor.
 TextStyle serif(double size, {Color? color, double height = 1.15}) {
   return TextStyle(
-    fontFamily: 'Newsreader',
+    fontFamily: 'Commissioner',
     fontSize: size,
-    fontWeight: FontWeight.w500,
-    fontVariations: [
-      const FontVariation('wght', 500),
-      FontVariation('opsz', size.clamp(6, 72).toDouble()),
-    ],
-    fontFeatures: const [
-      FontFeature.disable('liga'),
-      FontFeature.disable('clig'),
-    ],
+    fontWeight: FontWeight.w600,
+    fontVariations: const [FontVariation('wght', 600)],
     color: color,
     height: height,
-    letterSpacing: 0,
+    letterSpacing: -0.2,
   );
 }
 
@@ -121,7 +114,7 @@ ThemeData buildTheme(Palette palette, Brightness brightness) {
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: palette.paper,
-    fontFamily: 'Inter',
+    fontFamily: 'Commissioner',
     textTheme: TextTheme(bodyLarge: body, bodyMedium: body, bodySmall: body),
     splashFactory: NoSplash.splashFactory,
     highlightColor: palette.line.withValues(alpha: 0.35),

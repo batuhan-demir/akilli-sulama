@@ -60,12 +60,9 @@ flutter:
   assets:
     - assets/maskot/
   fonts:
-    - family: Newsreader
+    - family: Commissioner
       fonts:
-        - asset: assets/fonts/Newsreader.ttf
-    - family: Inter
-      fonts:
-        - asset: assets/fonts/Inter.ttf
+        - asset: assets/fonts/Commissioner.ttf
 
 flutter_launcher_icons:
   android: true
