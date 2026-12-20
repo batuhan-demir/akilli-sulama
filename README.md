@@ -2,12 +2,17 @@
 
 # Noria: sulamanın asistanı
 
-**Aynı su, aynı pompa, yarı fiyatına.** Noria çiftçiye sulamayı **hangi saatte** ve **ne kadar** yapacağını söyler:
-elektrik faturasını düşürür, bitkiyi susuz bırakmaz, kök bölgesinin altına boşa sızan suyu azaltır.
+**Çiftçi faturası için kullanır; kazanan toprak, yeraltı suyu ve göller olur.** Noria çiftçiye sulamayı **hangi saatte**
+ve **ne kadar** yapacağını söyler: elektrik faturasını düşürür, bitkiyi susuz bırakmaz, kök bölgesinin altına boşa sızan
+suyu azaltır.
+
+Noria bir tarım verimliliği uygulaması gibi görünür. Asıl işi, karasal ekosistemi tüketen bir alışkanlığı, çiftçinin en çok
+önem verdiği şeyle, cebiyle değiştirmektir.
 
 **Canlı deneyin:** https://noriaa.vercel.app (giriş kodu `123456`) · **Android:** [noria.apk](https://noriaa.vercel.app/noria.apk) (20 MB)
 
-KODROTA Hackathon 2026 · Tema: Karasal Yaşam (SKA 15) · Takım Shannon
+KODROTA Hackathon 2026 · Tema: Karasal Yaşam (SKA 15) · Takım Shannon ·
+[Sunum (PDF)](<Akıllı Sulama Pompası – KodRota Hackathonu Sunumu.pdf>)
 
 ![Noria açılış sayfası](docs/web/web-1-acilis.png)
 
@@ -21,13 +26,31 @@ KODROTA Hackathon 2026 · Tema: Karasal Yaşam (SKA 15) · Takım Shannon
 | **69.744 saat** | Modelin arkasındaki gerçek EPİAŞ fiyat verisi, 2019–2026 |
 | **73 test** | Dört katmanda otomatik test: analiz 34, sunucu 15, hesap kuralları 14, mobil 10 |
 
-## Sorun
+## Neden karasal yaşam
 
-Konya Kapalı Havzası'nda 739 obruk var. Çumra–Karapınar'da yeraltından yılda 1.075 hm³ su çekiliyor, yerine 619 hm³ doluyor.
-Burdur Gölü 50 yılda alanının %45'ini kaybetti. Bu suyu Türkiye'de 796.391 tarımsal sulama abonesi elektrikli pompalarla çekiyor
-ve pompanın ne zaman, ne kadar çalışacağına çoğu zaman alışkanlık karar veriyor.
+Karasal yaşamı tehdit eden şey yalnız kesilen orman değildir; ayağımızın altından çekilen sudur.
 
-Noria bu kararı veriye bağlıyor.
+| Yerde ne oluyor | Rakam | Kaynak |
+|---|---|---|
+| Toprak çöküyor | Konya Kapalı Havzası'nda **739 obruk** | AFAD envanteri, Ağustos 2026 |
+| Yeraltı suyu tükeniyor | Çumra–Karapınar'da yılda **1.075 hm³ çekim**, 619 hm³ yeniden dolum | Tarım ve Orman Bakanlığı SYGM |
+| Göller küçülüyor | Burdur Gölü 50 yılda **alanının %45'ini** kaybetti | Prof. Dr. E. Koşun (DSİ ve uydu verisi) |
+| Kararı kim veriyor | **796.391** tarımsal sulama abonesi, çoğu zaman alışkanlıkla | Enerji Bakanlığı, 2025 |
+
+Bu hackathon'un yapıldığı Burdur'un gölü bir Ramsar alanıdır ve nesli tehlikedeki dikkuyruk ördeğin en önemli kışlaklarından
+biridir. Göl küçüldükçe yalnız su değil, o suya bağlı yaşam alanı da kaybolur. Tarımsal su kullanımı bu kaybın etkenlerinden
+biridir ve yeraltı suyunu çeken, elektrikli pompadır.
+
+Çiftçiye "doğayı koru" demek pompayı durdurmaz. Fatura durdurur. Noria bu yüzden parayla başlar, suyla bitirir:
+
+| SKA 15 hedefi | Noria'nın katkısı | Dayanak |
+|---|---|---|
+| **15.1** İç tatlı su ekosistemlerinin ve sulak alanların korunması | Pompa takvime göre değil, toprağın ihtiyacı kadar çalışır | Yağışlı sezonlarda kuyudan çekilen su %9,5 az |
+| **15.3** Arazi bozulumunun durdurulması | Kök bölgesinin altına sızan su, gübreyi de yeraltına taşır; Noria bu sızmayı azaltır | Sızma 98 mm → 17 mm (%83 az) |
+| **15.5** Doğal yaşam alanlarının bozulmasının azaltılması | Havzadaki her pompaya aynı öneri, donanım gerektirmeden telefona gider | Sensör ya da vana yatırımı gerekmez; plan telefona gelir |
+
+Üstelik en ucuz saatler güneş üretiminin en yüksek olduğu öğlen saatleridir: sulama oraya kaydıkça akşam zirvesindeki
+talep de azalır.
 
 ## Noria ne yapıyor
 
@@ -60,7 +83,8 @@ Plan ve tarife kuralları tek dosyada (`mobil/logic.js`); web de sunucu da aynı
 
 ## Sonuçlar
 
-75 kW pompa, günde 10 saat, sulama sezonu 15 Nisan – 30 Eylül (126.750 kWh).
+75 kW pompa, günde 10 saat, sulama sezonu 15 Nisan – 30 Eylül (126.750 kWh). Sunumdaki rakamlar 90 kW pompa içindir;
+maliyet pompa gücüyle doğru orantılı olduğundan buradakilerin 1,2 katıdır (295.814 → 354.977 TL).
 
 | Senaryo (2026 sezonu, enerji bedeli) | Maliyet | Tek zamanlıya göre |
 |---|---|---|
@@ -101,6 +125,7 @@ gösterir; kullanıcı basmadan hiçbir şey değişmez. Dil modeli yanıt verme
 | API | `backend/` | Node.js, Express 5; imzalı oturum, istek sınırı, girdi doğrulama |
 | Web arayüzü | `mobil/` | Çerçevesiz HTML, CSS, JavaScript; Vercel'de yayında |
 | Mobil uygulama | `flutter_app/` | Flutter (Android) |
+| Sunum | depo kökü | 15 sayfalık sunum (PDF ve PPTX) |
 | Marka | `marka/`, `mobil/maskot/` | Logo ve maskot Shann |
 
 **Veri kaynakları:** EPİAŞ Şeffaflık Platformu (saatlik piyasa takas fiyatı), EPDK Kurul Kararı 14461 (Resmî Gazete 4 Nisan 2026,
@@ -139,8 +164,8 @@ bir tarlada toprak nemi ölçümüyle doğrulama.
 
 | | |
 |---|---|
-| **Cihan Umut Çolak** | Veri, fiyat tahmin modeli, mobil uygulama |
-| **Batuhan Demir** | Sunucu ve hesap motoru |
+| **Cihan Umut Çolak** | Veri, fiyat tahmin modeli, araştırma ve sunum |
+| **Batuhan Demir** | Sunucu, hesap motoru ve mobil uygulama |
 | **Yakup Efe Çelebi** | Güvenlik ve web arayüzü |
 
 Ek görseller: analiz panelinin ekranları `docs/ekran/` klasöründe, ilk sürümün raporu `docs/proje-raporu.pdf` dosyasındadır.
