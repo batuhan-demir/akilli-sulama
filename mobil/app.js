@@ -277,7 +277,7 @@
         ? `<button class="fab" data-action="openAssistant" aria-label="Yardımcıyı aç">${icon("chat-circle-text")}</button>`
         : "";
 
-    return `${helper}<nav class="tabs" aria-label="Ana gezinme"><p class="brand nav-brand"><img class="brand-mark" src="logo.svg" alt="" /> Sulama</p>${items
+    return `${helper}<nav class="tabs" aria-label="Ana gezinme"><p class="brand nav-brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>${items
       .map(
         ([screen, iconName, label]) =>
           `<button class="tab" data-action="go" data-screen="${screen}" ${state.screen === screen ? 'aria-current="page"' : ""}>${icon(iconName)}${label}</button>`,
@@ -298,7 +298,7 @@
 
     return `
       <main class="screen welcome">
-        <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Sulama</p>
+        <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>
         <h1>Pompanız hangi saatte çalışsın, biz söyleyelim.</h1>
         <p class="lead">EPİAŞ yarının saatlik elektrik fiyatını (PTF) bugünden açıklar. En ucuz saatleri seçer, size tek mesajla bildiririz.</p>
         <section class="card">
@@ -314,7 +314,7 @@
   function phoneScreen() {
     return `
       <main class="screen sign-in">
-        <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Sulama</p>
+        <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>
         <h1>Telefon numaranızla girin.</h1>
         <p class="lead">Günlük plan mesajını bu numaraya göndeririz.</p>
         <label class="field">
@@ -335,7 +335,7 @@
   function codeScreen() {
     return `
       <main class="screen sign-in">
-        <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Sulama</p>
+        <p class="brand"><img class="brand-mark" src="logo.svg" alt="" /> Noria</p>
         <h1>Size gelen kodu yazın.</h1>
         <p class="lead">${logic.formatPhone(state.user.phone)} numarasına 6 haneli kod gönderdik.</p>
         <label class="field">
