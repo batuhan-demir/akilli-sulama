@@ -46,13 +46,21 @@ export function createServices({ data, users, config }) {
     return crypto.createHmac("sha256", config.tokenSecret).update(payload).digest("base64url");
   }
 
-  function issueToken(phone) {
-    const payload = Buffer.from(JSON.stringify({ phone, issuedAt: Date.now() })).toString("base64url");
+  // Profil anahtarın içinde de taşınır: kayıt dosyası olmayan bir sunucu kopyası kullanıcıyı yine tanır.
+  function issueToken(user) {
+    const claims = {
+      phone: user.phone,
+      name: user.name,
+      farm: user.farm,
+      updatedAt: user.updatedAt ?? 0,
+      issuedAt: Date.now(),
+    };
+    const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
 
     return `${payload}.${sign(payload)}`;
   }
 
-  /** @param {string} token @returns {string | null} phone */
+  /** @param {string} token @returns {{ phone: string, name: string | null, farm: object | null, updatedAt: number } | null} */
   function verifyToken(token) {
     const [payload, signature] = token.split(".");
 
@@ -68,9 +76,10 @@ export function createServices({ data, users, config }) {
     }
 
     try {
-      const { phone, issuedAt } = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+      const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+      const { phone, name = null, farm = null, updatedAt = 0 } = claims;
 
-      return Date.now() - issuedAt < config.tokenTtlMs ? phone : null;
+      return Date.now() - claims.issuedAt < config.tokenTtlMs ? { phone, name, farm, updatedAt } : null;
     } catch {
       return null;
     }
@@ -105,24 +114,28 @@ export function createServices({ data, users, config }) {
       throw new ApiError(401, "invalid_code", "Kod eşleşmedi. Yeniden deneyin.");
     }
 
-    const user = users.get(phone) ?? users.upsert(phone, {});
+    const user = users.get(phone) ?? { phone, name: null, farm: null, updatedAt: 0 };
 
-    return { token: issueToken(phone), user: publicUser(user) };
+    return { token: issueToken(user), user: publicUser(user) };
   }
 
   function userByToken(token) {
-    const phone = verifyToken(token);
-    const user = phone ? users.get(phone) : null;
+    const claims = verifyToken(token);
 
-    if (!user) {
+    if (!claims) {
       throw new ApiError(401, "unauthorized", "Oturum açmanız gerekiyor.");
     }
 
-    return user;
+    const stored = users.get(claims.phone);
+
+    return stored && (stored.updatedAt ?? 0) >= claims.updatedAt ? stored : claims;
   }
 
   function updateProfile(user, { name, farm }) {
-    return publicUser(users.upsert(user.phone, { name, farm }));
+    const saved = users.upsert(user.phone, { name, farm, updatedAt: Date.now() });
+
+    // İstemci bundan sonra bu anahtarı kullanır; güncel profil içindedir.
+    return { ...publicUser(saved), token: issueToken(saved) };
   }
 
   // ------------------------------------------------------------ plan

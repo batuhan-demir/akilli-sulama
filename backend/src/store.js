@@ -3,8 +3,11 @@ import path from "node:path";
 
 /** Reads the figures exported by the Python analyses. @param {string} file */
 export function loadAppData(file) {
-  const data = JSON.parse(fs.readFileSync(file, "utf8"));
+  return indexAppData(JSON.parse(fs.readFileSync(file, "utf8")));
+}
 
+/** Adds lookups to the exported figures. @param {any} data */
+export function indexAppData(data) {
   data.soilByDate = new Map(data.soil.map((day, index) => [day.date, { ...day, index }]));
 
   return data;
@@ -19,12 +22,24 @@ export function createUserStore(file) {
     users = new Map(Object.entries(JSON.parse(fs.readFileSync(file, "utf8"))));
   }
 
+  let diskAvailable = true;
+
+  // Disk yazılamıyorsa kayıtlar bellekte kalır; profil ayrıca oturum anahtarında taşındığı için oturum bozulmaz.
   function persist() {
+    if (!diskAvailable) {
+      return;
+    }
+
     const temporary = `${file}.tmp`;
 
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(temporary, JSON.stringify(Object.fromEntries(users)), { mode: 0o600 });
-    fs.renameSync(temporary, file);
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(temporary, JSON.stringify(Object.fromEntries(users)), { mode: 0o600 });
+      fs.renameSync(temporary, file);
+    } catch (error) {
+      diskAvailable = false;
+      console.warn("user store is memory-only", { code: error.code });
+    }
   }
 
   return {
@@ -34,7 +49,7 @@ export function createUserStore(file) {
     },
     /** @param {string} phone @param {object} changes */
     upsert(phone, changes) {
-      const user = { phone, name: null, farm: null, ...users.get(phone), ...changes };
+      const user = { phone, name: null, farm: null, updatedAt: 0, ...users.get(phone), ...changes };
 
       users.set(phone, user);
       persist();

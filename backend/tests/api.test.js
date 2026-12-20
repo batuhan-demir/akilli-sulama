@@ -82,6 +82,54 @@ test("the profile is validated and saved", async () => {
   assert.equal(saved.body.name, "Ahmetscript");
   assert.deepEqual(saved.body.farm, FARM);
   assert.equal(saved.body.onboarded, true);
+  assert.ok(saved.body.token);
+});
+
+test("the profile travels in the token, so a server copy without the user file still knows the farmer", async () => {
+  const saved = await call("PUT", "/api/me", { name: "Ahmet", farm: FARM });
+  const emptyStore = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sulama-")), "users.json");
+  const other = createApp({ ...config, usersFile: emptyStore, assistantEngine: "rules" }).listen(0);
+
+  await new Promise((resolve) => other.once("listening", resolve));
+
+  const response = await fetch(`http://127.0.0.1:${other.address().port}/api/plan?date=2026-07-17`, {
+    headers: { authorization: `Bearer ${saved.body.token}` },
+  });
+  const plan = await response.json();
+
+  other.close();
+  assert.equal(response.status, 200);
+  assert.equal(plan.tariffType, "ptf");
+});
+
+test("an unwritable user file does not break sign-in or saving", async () => {
+  const readOnly = createApp({
+    ...config,
+    // Üst klasör yerine sıradan bir dosya verilir: kayıt yazılamaz.
+    usersFile: path.join(usersFile, "users.json"),
+    assistantEngine: "rules",
+  }).listen(0);
+
+  await new Promise((resolve) => readOnly.once("listening", resolve));
+
+  const origin = `http://127.0.0.1:${readOnly.address().port}`;
+  const headers = { "content-type": "application/json" };
+  const verify = await (
+    await fetch(`${origin}/api/auth/verify`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ phone: "0544 111 22 33", code: "123456" }),
+    })
+  ).json();
+  const saved = await fetch(`${origin}/api/me`, {
+    method: "PUT",
+    headers: { ...headers, authorization: `Bearer ${verify.token}` },
+    body: JSON.stringify({ name: "Zeynep", farm: FARM }),
+  });
+
+  readOnly.close();
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json()).name, "Zeynep");
 });
 
 test("the hourly-contract plan uses the real market price and the model forecast", async () => {

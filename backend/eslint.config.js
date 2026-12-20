@@ -5,7 +5,7 @@ export default [
   { ignores: ["node_modules/**", "var/**", "data/**"] },
   js.configs.recommended,
   {
-    languageOptions: { ecmaVersion: 2023, sourceType: "module", globals: globals.node },
+    languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node },
     rules: {
       curly: ["error", "all"],
       "no-control-regex": "off",

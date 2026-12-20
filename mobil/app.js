@@ -166,7 +166,9 @@
         state.user.token = session.token;
       }
 
-      await api("PUT", "/api/me", { name: state.user.name, farm: publicFarm() });
+      const saved = await api("PUT", "/api/me", { name: state.user.name, farm: publicFarm() });
+
+      state.user.token = saved.token || state.user.token;
       saveState();
     } catch {
       state.user.token = "";

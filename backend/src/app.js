@@ -7,16 +7,24 @@ import { createRouter } from "./routes.js";
 import { createServices } from "./services.js";
 import { createUserStore, loadAppData } from "./store.js";
 
-/** @param {typeof import("./config.js").config} config */
-export function createApp(config) {
+/**
+ * @param {typeof import("./config.js").config} config
+ * @param {{ data?: any }} [preloaded] figures already loaded by the caller (serverless bundles import them)
+ */
+export function createApp(config, preloaded = {}) {
   const app = express();
   const services = createServices({
-    data: loadAppData(config.dataFile),
+    data: preloaded.data ?? loadAppData(config.dataFile),
     users: createUserStore(config.usersFile),
     config,
   });
 
   app.disable("x-powered-by");
+
+  if (config.trustProxy) {
+    app.set("trust proxy", 1);
+  }
+
   app.use(
     helmet(
       config.forceHttps
